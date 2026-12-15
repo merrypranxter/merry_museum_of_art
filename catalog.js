@@ -21,7 +21,7 @@ const names={
 };
 const kind={prism:0,glitch:1,fractal:2,moire:3};
 export const PAGE_SIZE=5;
-export const EXHIBITS=COLLECTIONS.filter(([id])=>id!=='moire'&&id!=='optical'&&id!=='pattern').flatMap(([collection])=>names[collection].map((title,i)=>({
+export const EXHIBITS=COLLECTIONS.filter(([id])=>id!=='moire'&&id!=='optical'&&id!=='pattern'&&id!=='noise').flatMap(([collection])=>names[collection].map((title,i)=>({
  id:collection+'-study-'+(i+1),collection,title,artist:'Museum prototype',
  medium:'Generative study',type:'shader',engine:'study-v1',kind:kind[collection]??4,
  seed:i===4?7:i+1,aspect:1.25,frame:['gallery','float','ink','gallery','float'][i],
@@ -77,6 +77,21 @@ EXHIBITS.push(...linoWorks.map((w,i)=>({
  sourceRepo:'merrypranxter/linoleumancy',sourceBlob:'36830ea493b470d50dbf53314c860ca509a29c11',
  recipe:{palette:w.palette,params:w.params,seconds:w.seconds}
 })));
+// More Noise Candy: original Strata Relief + Colorama, no 3D editor imported.
+const candyWorks=[
+ {id:'candy-fordite',title:'Chromatic Excavation',palette:['#090716','#29d9e6','#8c9ef0','#ff4280','#ff7333','#2e0f3d'],scalar:{u_engine:12,u_density:9,u_strataSeed:7,uStrataRelief:.65},post:{uPaletteFreq:1.34,uPalettePhase:.68},seconds:12},
+ {id:'candy-agate',title:'Synthetic Agate',palette:['#160b29','#60f9d0','#c9ff58','#ffca80','#ff52a8','#542680'],scalar:{u_engine:2,u_density:8,u_warp:1.3,uStrataSharpness:.48},post:{uPaletteFreq:1.1,uPalettePhase:.23},interactive:true,seconds:10},
+ {id:'candy-cubic',title:'Pigment Singularity',palette:['#0a0c14','#00e5a0','#d4ff33','#ff4fa3','#7a5cff','#14102b'],scalar:{u_engine:23,u_density:6,u_warp:.8,uStrataZoom:.85},post:{uPaletteFreq:1.2,uPalettePhase:.42,uPigmentMode:2,uPigmentMix:.45},seconds:14},
+ {id:'candy-roses',title:'Powdered Rosette',palette:['#100923','#321287','#7052ef','#ff63c3','#8bdcff','#2b164b'],scalar:{u_engine:6,u_density:7,u_symmetry:7,u_warp:.7},post:{uPaletteFreq:1.4,uPalettePhase:.15,uChromaSpread:1.2},interactive:true,seconds:12},
+ {id:'candy-fold',title:'Color Fold',palette:['#130c30','#3959dc','#00d5e7','#fcf06e','#ff477e','#631b81'],scalar:{u_engine:3,u_density:6,u_warp:1,u_breedEngine:10,u_breedEnabled:1,u_breedMode:3,u_breedStrength:.35},post:{uPaletteFreq:1.25,uPalettePhase:.5},seconds:16}
+];
+EXHIBITS.push(...candyWorks.map((w,i)=>({
+ id:w.id,collection:'noise',title:w.title,artist:'Merrypranxter',
+ medium:'More Noise Candy · Strata Relief / Colorama',type:'shader',engine:'more-noise-candy-v1',
+ aspect:1.25,frame:['gallery','float','ink','gallery','float'][i],interactive:w.interactive===true,
+ sourceRepo:'merrypranxter/more_noise_candy',sourceBlob:'36f59ca9a52a11a2c4f4044cb008021c03958aac',
+ recipe:{palette:w.palette,scalar:w.scalar,post:w.post,seconds:w.seconds}
+})));
 EXHIBITS.push({
  id:'experimental-image-demo',collection:'experimental',title:'Print Study',
  artist:'Museum prototype',medium:'Static vector image',type:'image',
@@ -92,16 +107,17 @@ export function normalizeExhibit(e){
  if(!e||!e.id||!e.title||!COLLECTIONS.some(c=>c[0]===e.collection))return null;
  if(!['image','video','shader'].includes(e.type))return null;
  if(e.type!=='shader'&&(typeof e.src!=='string'||!e.src.trim()))return null;
- if(e.type==='shader'&&!['study-v1','itsamoire-v1','optical-liar-v1','linoleumancy-v1'].includes(e.engine))return null;
+ if(e.type==='shader'&&!['study-v1','itsamoire-v1','optical-liar-v1','linoleumancy-v1','more-noise-candy-v1'].includes(e.engine))return null;
  if(e.engine==='itsamoire-v1'&&(!e.recipe||e.collection!=='moire'))return null;
  if(e.engine==='optical-liar-v1'&&(!e.recipe||!['ghost','vortex','boundary'].includes(e.recipe.kernel)||!Array.isArray(e.recipe.palette)||e.recipe.palette.length!==6||!e.recipe.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c))))return null;
  if(e.engine==='linoleumancy-v1'&&(!e.recipe||!Array.isArray(e.recipe.palette)||e.recipe.palette.length!==5||!e.recipe.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c))||!e.recipe.params||!Object.values(e.recipe.params).every(Number.isFinite)))return null;
+ if(e.engine==='more-noise-candy-v1'&&(!e.recipe||!Array.isArray(e.recipe.palette)||e.recipe.palette.length!==6||!e.recipe.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c))||!e.recipe.scalar||!e.recipe.post||![...Object.values(e.recipe.scalar),...Object.values(e.recipe.post)].every(Number.isFinite)))return null;
  const aspect=Number(e.aspect),seed=Number(e.seed),k=Number(e.kind);
  return {...e,artist:e.artist||'Merrypranxter',medium:e.medium||({image:'Digital print',video:'Animated loop',shader:'Live shader'}[e.type]),
  aspect:Number.isFinite(aspect)?Math.min(3,Math.max(.4,aspect)):1.25,
  seed:Number.isFinite(seed)?seed:1,kind:Number.isFinite(k)?Math.min(4,Math.max(0,k)):4,
  frame:['gallery','float','ink'].includes(e.frame)?e.frame:'gallery',
- interactive:e.type==='shader'&&e.interactive===true&&(e.engine==='study-v1'||e.engine==='linoleumancy-v1'||(e.engine==='optical-liar-v1'&&e.recipe.kernel==='vortex'))};
+ interactive:e.type==='shader'&&e.interactive===true&&(e.engine==='study-v1'||e.engine==='linoleumancy-v1'||e.engine==='more-noise-candy-v1'||(e.engine==='optical-liar-v1'&&e.recipe.kernel==='vortex'))};
 }
 export function getPage(collection,page=0){
  const seen=new Set(),all=EXHIBITS.map(normalizeExhibit).filter(e=>e&&e.collection===collection&&!seen.has(e.id)&&seen.add(e.id));
