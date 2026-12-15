@@ -44,3 +44,9 @@ Linoleumancy uses the full original procedural pattern shader with museum-select
 More Noise Candy's Strata Relief adapter renders an original scalar field into a half-float intermediate texture, then runs its original Colorama pigment pass. Two interactive exhibits map horizontal gestures to palette phase and vertical gestures to field warp. This is not the full 3D sculpture engine. Optional prepass hooks preserve renderer state, including XR; unsupported half-float render targets fall back safely. The 37 integration checks use source comparisons and mocked renderer resources, not actual GPU compilation or headset benchmarks.
 
 Phosphor Candy Oracle's museum adapter combines the original Garden ecology, spectral/glyph mathematics and Anatomy/Prism optical kernels with a reduced 24×24 museum host. It evolves while focused at a bounded four simulation updates per second; two interactive exhibits allow warp/scale gestures and deterministic reset. The full source simulation and optical history are not included. Fifty source/logic/mock adapter checks passed; actual WebGL shader compilation and Quest 2 performance remain unverified. See SOURCE_ART.md for the exact scope.
+
+## VR refinement / regression checks
+
+Raise the left controller to show the wrist easel; use the right controller tip to tap it. Aim at an exhibit before opening the menu, then select Inspect art or Back to view. The menu also exposes recenter, movement pace, gallery paging and recording. On desktop use I/O for inspection/return. Imported still images use a 512px baseline and a single nearby higher-resolution texture, bounded by original image dimensions. Browser canvas recording is best-effort: immersive XR framebuffer capture is browser-dependent; use the headset's native capture if necessary.
+
+Run dependency-free syntax and math regression checks using Node 22: `node --experimental-default-type=module tests/smoke.mjs`. These do not replace a physical headset test.

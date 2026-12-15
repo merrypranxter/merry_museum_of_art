@@ -15,7 +15,7 @@ import {makeSculpture} from './engines/shapeshift/museum-sculpture.js';
 import {approachDoor,validDestination,stickAxes,walkingVector,safeStep,inspectionSpot} from './navigation.js';
 import {COLLECTIONS as collections,getPage} from './catalog.js';
 import {ShaderPipeline,createArtworkEngine} from './shader-engine.js';
-import {createGovernor,LEVELS} from './quality.js';
+import {createGovernor,LEVELS,distanceBand,mediaSize,mediaEdge} from './quality.js';
 import {prepareMoire} from './engines/itsamoire/museum-adapter.js';
 const $=id=>document.getElementById(id);
 const worldAudio=createWorldAudio();
@@ -37,9 +37,9 @@ let poseReady=false,spawnZ=10;
 function updateTracking(frame){
  if(!renderer.xr.isPresenting){poseReady=false;return true;}
  const ref=renderer.xr.getReferenceSpace();
- if(!frame||!ref)return false;
- let pose;try{pose=frame.getViewerPose(ref)}catch{return false}
- if(!pose)return false;
+ if(!frame||!ref){poseReady=false;return false;}
+ let pose;try{pose=frame.getViewerPose(ref)}catch{poseReady=false;return false}
+ if(!pose){poseReady=false;return false;}
  const p=pose.transform.position,q=pose.transform.orientation;
  trackedHead.position.set(p.x,p.y,p.z);trackedHead.quaternion.set(q.x,q.y,q.z,q.w);
  trackedHead.updateMatrixWorld(true);poseReady=true;return true;
@@ -216,9 +216,39 @@ function assetUrl(src){
 function missingPreview(){
  const c=document.createElement('canvas');c.width=512;c.height=384;const x=c.getContext('2d');x.fillStyle='#e8e8e8';x.fillRect(0,0,512,384);x.strokeStyle='#b0b0b0';x.strokeRect(15,15,482,354);x.fillStyle='#777';x.textAlign='center';x.font='20px Georgia';x.fillText('Media unavailable / awaiting asset',256,192);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t;
 }
+// Keep decoded source only for the current gallery; bound uploaded GPU pixels.
+function resizePoster(e,edge){
+ const image=e.posterImage;if(!image||e.closed)return false;
+ const size=mediaSize(image.naturalWidth||image.width,image.naturalHeight||image.height,Math.min(edge,renderer.capabilities.maxTextureSize));
+ if(!size)return false;
+ const [w,h]=size;if(e.posterW===w&&e.posterH===h)return true;
+ let t;
+ try{
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const ctx=c.getContext('2d');if(!ctx)return false;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(image,0,0,w,h);
+  t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+ }catch(error){console.warn('Poster resize failed',e.id,error);return false;}
+ const old=e.tex;e.tex=t;e.still.map=t;e.still.needsUpdate=true;e.posterW=w;e.posterH=h;old?.dispose();return true;
+}
 function setPoster(e,src){
  const url=assetUrl(src);if(!url)return;
- mediaLoader.load(url,t=>{if(e.closed){t.dispose();return}t.colorSpace=T.SRGBColorSpace;const old=e.tex;e.tex=t;e.still.map=t;e.still.needsUpdate=true;old?.dispose();},undefined,()=>{e.mediaError=true});
+ mediaLoader.load(url,t=>{if(e.closed){t.dispose();return}e.posterImage=t.image;t.dispose();resizePoster(e,512);},undefined,()=>{e.mediaError=true});
+}
+let lastPosterCheck=-Infinity;
+const posterPos=new T.Vector3();
+function updatePosters(ms,head){
+ if(transition||ms-lastPosterCheck<250)return;
+ lastPosterCheck=ms;head.getWorldPosition(posterPos);
+ let nearest=null,best=Infinity;
+ for(const e of exhibits){
+  if(!e.posterImage||e.closed)continue;
+  const d=posterPos.distanceTo(e.group.position);e.posterBand=distanceBand(d,e.posterBand??null);
+  if(d<best&&e.posterBand>=2){nearest=e;best=d;}
+ }
+ if(inspection?.art?.posterImage&&posterPos.distanceTo(inspection.art.group.position)<4)nearest=inspection.art;
+ // Downsize before promoting another artwork, bounding high-res memory to one poster.
+ for(const e of exhibits){if(e.posterImage&&e!==nearest&&e.posterW&&Math.max(e.posterW,e.posterH)>512)resizePoster(e,512)}
+ if(nearest)resizePoster(nearest,mediaEdge(governor.level,nearest.posterBand));
 }
 function releaseVideo(e){
  if(!e.video)return;
@@ -276,7 +306,7 @@ function unload(){
  selectedArt=null;inspection=null;syncInspectionButtons();
  if(!room)return;const atmosphereResources=holodeck?.atmosphere.resources||[];holodeck=null;shaderPipeline.release();scene.remove(room);const done=new Set();
  function dispose(x){if(!x||shared.has(x)||done.has(x))return;done.add(x);if(x.map)dispose(x.map);x.dispose?.()}
- for(const e of exhibits){e.closed=true;releaseVideo(e);e.engineInstance?.dispose();if(e.skin){e.skin.dispose();done.add(e.skin.material);}if(e.previewTarget){e.still.map=null;e.previewTarget.dispose();}dispose(e.still);dispose(e.tex)}
+ for(const e of exhibits){e.closed=true;e.posterImage=null;releaseVideo(e);e.engineInstance?.dispose();if(e.skin){e.skin.dispose();done.add(e.skin.material);}if(e.previewTarget){e.still.map=null;e.previewTarget.dispose();}dispose(e.still);dispose(e.tex)}
  room.traverse(o=>{dispose(o.geometry);if(Array.isArray(o.material))o.material.forEach(dispose);else dispose(o.material)});
  atmosphereResources.forEach(dispose);
  targets=[];exhibits=[];obstacles=[];doors=[];active=null;focused=null;renderer.renderLists.dispose()
@@ -364,7 +394,7 @@ function faceHead(heading){
  rig.updateMatrixWorld(true);
 }
 function chooseArt(e){
- if(!e||e.closed)return;
+ if(!e||e.closed||selectedArt===e)return;
  selectedArt=e;syncInspectionButtons();
 }
 function inspectionCandidate(){return selectedArt&&!selectedArt.closed?selectedArt:focused&&!focused.closed?focused:null;}
@@ -531,10 +561,11 @@ function xrHit(source,frame){
  const c=controllers.find(c=>c.userData.source===source);return c?controllerHit(c):null;
 }
 function beginXRInput(event){
- if(transition||pendingCenter)return false;
+ if(transition||pendingCenter||(renderer.xr.isPresenting&&!poseReady))return false;
  if(wrist.consumeSelect(event.inputSource,event.frame,renderer.xr.getReferenceSpace(),performance.now()))return true;
  const h=xrHit(event.inputSource,event.frame),e=h?.object.userData.exhibit;if(e)chooseArt(e);
  if(e?.interactive&&exhibitInput(e,'start',interactionCoord(h))){heldSources.set(event.inputSource,e);return true;}
+ if(e)return true;
  if(h&&h.object.userData.type!=='art'&&h.object.userData.type!=='blocked'){action(h);return true;}return false;
 }
 function endXRInput(source){const e=heldSources.get(source);if(e)exhibitInput(e,'end');heldSources.delete(source)}
@@ -586,9 +617,26 @@ function toggleSound(){worldAudio.setEnabled(!worldAudio.enabled);$('sound').tex
 $('sound').onclick=toggleSound;
 addEventListener('keydown',e=>{if(e.key.toLowerCase()==='m'&&!e.repeat)toggleSound();else if(!e.repeat&&worldAudio.enabled)worldAudio.unlock()});
 renderer.domElement.addEventListener('pointerdown',()=>{if(worldAudio.enabled)worldAudio.unlock()});
-document.addEventListener('visibilitychange',syncAudioVisibility);
-$('vr').onclick=async()=>{try{if(worldAudio.enabled)worldAudio.unlock();if(session){await session.end();return}if(!navigator.xr||!await navigator.xr.isSessionSupported('immersive-vr'))throw Error('Immersive VR unavailable on this device');session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:['bounded-floor']});session.addEventListener('visibilitychange',syncAudioVisibility);session.addEventListener('end',()=>{session=null;wrist.reset();syncAudioVisibility();pendingCenter=null;transition=null;setFade(0);governor.reset(2);lastTime=frames=elapsed=0;heldSources.clear();for(const c of controllers)c.userData.heldArt=null;$('vr').textContent='Enter VR';$('hud').style.display='';$('cross').style.display='';poseReady=false;resetPose(spawnZ)});await renderer.xr.setSession(session);bindXRInput(session);syncAudioVisibility();governor.reset(2);lastTime=frames=elapsed=0;camera.position.set(0,0,0);camera.rotation.set(0,0,0);rig.rotation.set(0,0,0);poseReady=false;pendingCenter={x:0,z:spawnZ,heading:0,frames:1};$('vr').textContent='Exit VR';$('hud').style.display='none';$('cross').style.display='none'}catch(e){$('status').textContent=e.message;session=null}};
-$('inspect').onclick=inspectArtwork;$('backview').onclick=returnFromInspection;addEventListener('keydown',e=>{if(e.repeat)return;if(e.key.toLowerCase()==='i')inspectArtwork();if(e.key.toLowerCase()==='o')returnFromInspection()});$('home').onclick=()=>travel('atrium');$('center').onclick=recenter;$('seat').onclick=toggleSeat;$('pace').onchange=e=>speed=Number(e.target.value);$('turn').onchange=e=>turnDegrees=Number(e.target.value);let rec=null,chunks=[];$('record').onclick=()=>{try{if(rec?.state==='recording'){rec.stop();return}let stream=renderer.domElement.captureStream(30);rec=new MediaRecorder(stream);chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{let url=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType}));let a=document.createElement('a');a.href=url;a.download='astral-trash-museum-visit.'+(rec.mimeType.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);stream.getTracks().forEach(t=>t.stop());$('record').textContent='Record'};rec.start();$('record').textContent='Stop recording'}catch(e){$('status').textContent=e.message}};
+document.addEventListener('visibilitychange',()=>{syncAudioVisibility();lastTime=frames=elapsed=0;});
+$('vr').onclick=async()=>{try{if(worldAudio.enabled)worldAudio.unlock();if(session){await session.end();return}if(!navigator.xr||!await navigator.xr.isSessionSupported('immersive-vr'))throw Error('Immersive VR unavailable on this device');session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:['bounded-floor']});session.addEventListener('visibilitychange',syncAudioVisibility);session.addEventListener('end',()=>{session=null;wrist.reset();for(const source of [...heldSources.keys()])endXRInput(source);snap=homeHeld=centerHeld=seatHeld=soundHeld=false;if(rec?.state==='recording')rec.stop();inspection=null;selectedArt=null;syncAudioVisibility();pendingCenter=null;transition=null;setFade(0);governor.reset(2);lastTime=frames=elapsed=0;heldSources.clear();for(const c of controllers)c.userData.heldArt=null;$('vr').textContent='Enter VR';$('hud').style.display='';$('cross').style.display='';poseReady=false;resetPose(spawnZ)});await renderer.xr.setSession(session);bindXRInput(session);syncAudioVisibility();governor.reset(2);lastTime=frames=elapsed=0;camera.position.set(0,0,0);camera.rotation.set(0,0,0);rig.rotation.set(0,0,0);poseReady=false;pendingCenter={x:0,z:spawnZ,heading:0,frames:1};$('vr').textContent='Exit VR';$('hud').style.display='none';$('cross').style.display='none'}catch(e){$('status').textContent=e.message;const failed=session;session=null;try{await failed?.end()}catch{}wrist.reset();poseReady=false;$('hud').style.display='';$('cross').style.display='';$('vr').textContent='Enter VR'}};
+$('inspect').onclick=inspectArtwork;$('backview').onclick=returnFromInspection;addEventListener('keydown',e=>{if(e.repeat)return;if(e.key.toLowerCase()==='i')inspectArtwork();if(e.key.toLowerCase()==='o')returnFromInspection()});$('home').onclick=()=>travel('atrium');$('center').onclick=recenter;$('seat').onclick=toggleSeat;$('pace').onchange=e=>speed=Number(e.target.value);$('turn').onchange=e=>turnDegrees=Number(e.target.value);let rec=null;
+$('record').onclick=()=>{
+ if(rec&&rec.state!=='inactive'){rec.stop();return;}
+ let stream=null;
+ try{
+  if(!renderer.domElement.captureStream||typeof MediaRecorder==='undefined')throw Error('Recording not supported in this browser');
+  stream=renderer.domElement.captureStream(30);const chunks=[];
+  const mime=['video/mp4','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported?.(t));
+  const recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);rec=recorder;
+  const cleanup=()=>{stream?.getTracks().forEach(t=>t.stop());if(rec===recorder){rec=null;$('record').textContent='Record'}};
+  recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  recorder.onerror=e=>{console.warn('Museum recording failed',e);$('status').textContent='Recording unavailable';cleanup()};
+  recorder.onstop=()=>{try{
+   if(chunks.length){const url=URL.createObjectURL(new Blob(chunks,{type:recorder.mimeType}));const a=document.createElement('a');a.href=url;a.download='astral-trash-museum-visit.'+(recorder.mimeType.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)}
+  }finally{cleanup()}};
+  recorder.start(1000);$('record').textContent='Stop recording';
+ }catch(e){stream?.getTracks().forEach(t=>t.stop());rec=null;$('record').textContent='Record';$('status').textContent=e.message}
+};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 let snap=false,homeHeld=false,centerHeld=false,seatHeld=false,soundHeld=false,frames=0,elapsed=0,lastTime=0,fps=72;
 function move(dt){
@@ -662,9 +710,9 @@ function updateWorldSound(dt){if(!holodeck||!worldAudio.enabled)return;const hea
 load('atrium');
 renderer.setAnimationLoop((ms,frame)=>{
  const dt=Math.min(clock.getDelta(),.05);
- if(updateTracking(frame)){tickTravel(dt);applyCenter();move(dt);scene.updateMatrixWorld(true);if(renderer.xr.isPresenting)wrist.update(frame,renderer.xr.getReferenceSpace(),session?.inputSources,trackedHead,ms);else wrist.hide();updateBeams(frame);updateHeldArt(frame);updateExhibits(ms,headCamera());syncInspectionButtons();holodeck?.update(dt,governor.level);updateWorldSound(dt);}else wrist.hide();
+ if(updateTracking(frame)){tickTravel(dt);applyCenter();move(dt);scene.updateMatrixWorld(true);if(renderer.xr.isPresenting)wrist.update(frame,renderer.xr.getReferenceSpace(),session?.inputSources,trackedHead,ms);else wrist.hide();updateBeams(frame);updateHeldArt(frame);updateExhibits(ms,headCamera());updatePosters(ms,headCamera());syncInspectionButtons();holodeck?.update(dt,governor.level);updateWorldSound(dt);}else wrist.hide();
  renderMuseum();
- if(lastTime){const delta=ms-lastTime;if(delta>0&&delta<250){elapsed+=delta;frames++}else{elapsed=frames=0}}
+ if(lastTime){const delta=ms-lastTime;if(delta>0&&delta<2500){elapsed+=delta;frames++}else{elapsed=frames=0}}
  lastTime=ms;
  if(elapsed>1500){
   fps=1000*frames/elapsed;

@@ -56,3 +56,11 @@ export function createGovernor(start=2){
   }
  }
 }
+
+// Imported image size budget; never upscale source pixels.
+export function mediaSize(width,height,edge){
+ if(![width,height,edge].every(v=>Number.isFinite(v)&&v>0))return null;
+ const scale=Math.min(1,edge/Math.max(width,height));
+ return [Math.max(1,Math.round(width*scale)),Math.max(1,Math.round(height*scale))];
+}
+export function mediaEdge(level,band){return level>=3&&band>=3?2048:level>=2&&band>=2?1024:512}

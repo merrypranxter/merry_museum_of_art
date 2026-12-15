@@ -42,7 +42,7 @@ export function createWristMenu(rig,{getState,onAction,onContact}){
   });tex.needsUpdate=true;
  }
  function activate(i,ms,source){
-  if(i<0||getState().buttons[i]?.disabled)return;
+  const button=getState().buttons[i];if(i<0||!button||button.disabled)return;
   flash=i;flashUntil=ms+230;armed=false;onContact?.(source);onAction(i);
   try{source?.gamepad?.hapticActuators?.[0]?.pulse(.28,35)?.catch(()=>{})}catch{}
  }
@@ -52,12 +52,12 @@ export function createWristMenu(rig,{getState,onAction,onContact}){
   const left=Array.from(sources||[]).find(s=>s.handedness==='left'&&s.targetRayMode==='tracked-pointer');
   const r=Array.from(sources||[]).find(s=>s.handedness==='right'&&s.targetRayMode==='tracked-pointer');
   const lp=left&&pose(frame,ref,left.gripSpace||left.targetRaySpace);
-  if(!lp){reset();return}
+  if(!lp){hide();return}
   pos(anchor,lp);quat(q,lp);anchor.add(local.copy(wristOffset).applyQuaternion(q));anchor.y+=.055;
   const distance=anchor.distanceTo(head.position),height=head.position.y-anchor.y;
   raised=raised?height<.61&&distance<1.0:height<.45&&distance<.83;
   const click=!!left.gamepad?.buttons[3]?.pressed;
-  if(click&&!clickHeld){mode=panel.visible?'hidden':'pinned';}
+  if(click&&!clickHeld){mode=mode==='pinned'?'hidden':mode==='hidden'?'pinned':panel.visible?'pinned':'pinned';}
   clickHeld=click;if(mode==='hidden'&&!raised)mode='auto';
   const show=(mode==='pinned'||(mode==='auto'&&raised))&&distance<1.3&&distance>.13;
   if(!show){hide();return}
