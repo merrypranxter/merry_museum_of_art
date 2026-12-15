@@ -21,7 +21,7 @@ vec3 pigment(float x){
 void main(){
  vec3 p=vAstralWorld;
  float a=length(p.xz)>.0001?atan(p.z,p.x):0.;
- float y=clamp(p.y/14.,0.,1.);
+ float y=clamp(p.y/28.,0.,1.);
  float ceiling=step(.65,abs(normalize(vAstralNormal).y));
  float t=uTime*.12;
  float horizon=smoothstep(.10,.28,y);
@@ -54,7 +54,7 @@ void main(){
   shade=.5+.5*sin(3.*a-5.*y+t*.4);
  }
  if(ceiling>.5){
-  float r=length(p.xz)/16.9;
+  float r=length(p.xz)/46.7;
   field=.23+.17*sin(r*17.+2.*cos(8.*a)+t*.5);
   accents=.22*band(r*25.+1.5*cos(6.*a),.04);
   shade=.5+.5*cos(6.*a+r*8.+t*.5);
@@ -66,7 +66,7 @@ void main(){
  float mask=mix(horizon*(.66+.34*upper)*(.62+.38*zenith),.65,ceiling);
  float amount=clamp((field*.47+accents*.16)*mask,0.,.5);
  // Atmospheric falloff is gentle and anchored to world position.
- float depth=clamp(length(cameraPosition-p)/38.,0.,1.);
+ float depth=clamp(length(cameraPosition-p)/78.,0.,1.);
  vec3 c=mix(uBase,color,amount*(1.-.24*depth));
  gl_FragColor=vec4(c*uAstralAtmosphere,1.);
  #include <colorspace_fragment>
