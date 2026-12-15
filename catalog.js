@@ -21,7 +21,7 @@ const names={
 };
 const kind={prism:0,glitch:1,fractal:2,moire:3};
 export const PAGE_SIZE=5;
-export const EXHIBITS=COLLECTIONS.filter(([id])=>id!=='moire'&&id!=='optical'&&id!=='pattern'&&id!=='noise').flatMap(([collection])=>names[collection].map((title,i)=>({
+export const EXHIBITS=COLLECTIONS.filter(([id])=>id!=='moire'&&id!=='optical'&&id!=='pattern'&&id!=='noise'&&id!=='prism').flatMap(([collection])=>names[collection].map((title,i)=>({
  id:collection+'-study-'+(i+1),collection,title,artist:'Museum prototype',
  medium:'Generative study',type:'shader',engine:'study-v1',kind:kind[collection]??4,
  seed:i===4?7:i+1,aspect:1.25,frame:['gallery','float','ink','gallery','float'][i],
@@ -92,6 +92,21 @@ EXHIBITS.push(...candyWorks.map((w,i)=>({
  sourceRepo:'merrypranxter/more_noise_candy',sourceBlob:'36f59ca9a52a11a2c4f4044cb008021c03958aac',
  recipe:{palette:w.palette,scalar:w.scalar,post:w.post,seconds:w.seconds}
 })));
+// Oracle optical laboratories, with the original Garden ecology on a small host.
+const oracleWorks=[
+ {id:'oracle-dichroic',title:'Dichroic Protozoa',lab:'anatomy',palette:['#232b58','#87e1d1','#c2b5ff','#f8c9da','#fcf6d5'],seed:271,law:'quantum',hostMix:.26,settings:{anatomyMode:'glass organisms',anatomyLayout:'floating colonies',anatomyGlass:.95,anatomyIridescence:.95,anatomyShells:4,anatomyAmount:.88}},
+ {id:'oracle-cathedral',title:'Iridescent Architecture',lab:'prism',palette:['#f72585','#00f5d4','#d5ff00','#ff7a00','#7209b7'],seed:137,law:'territories',hostMix:.32,interactive:true,settings:{prismMode:'cathedral',prismAmount:.9,prismBiref:.85,prismStereo:.5,prismContrast:.5,prismFold:8}},
+ {id:'oracle-mineral',title:'Mineral Circulatory System',lab:'anatomy',palette:['#031b34','#155d93','#18dcc7','#76f5ff','#9262ff'],seed:910,law:'predation',hostMix:.36,settings:{anatomyMode:'mineral veins',anatomyLayout:'branching colony',anatomyVeins:1,anatomyWarp:.72,anatomyIridescence:.95,anatomyAmount:.9}},
+ {id:'oracle-histology',title:'Impossible Histology',lab:'anatomy',palette:['#19062c','#5133a7','#b547bf','#ed7bbf','#92a9ef'],seed:461,law:'quantum',hostMix:.28,interactive:true,settings:{anatomyMode:'chimeric anatomy',anatomyLayout:'branching colony',anatomyAmount:.86,anatomyVeins:.85,anatomyNerves:.72,anatomyDots:.68,anatomyShells:4}},
+ {id:'oracle-diffraction',title:'Diffraction Reliquary',lab:'prism',palette:['#ff94d8','#ff487e','#31ddff','#ffe562','#6c48ec'],seed:718,law:'cannibal',hostMix:.3,settings:{prismMode:'diffraction fans',prismAmount:.88,prismDiffraction:1,prismFold:12,prismScale:.95}}
+];
+EXHIBITS.push(...oracleWorks.map((w,i)=>({
+ id:w.id,collection:'prism',title:w.title,artist:'Merrypranxter',
+ medium:'Phosphor Candy Oracle · Living optical study',type:'shader',engine:'phosphor-oracle-v1',
+ aspect:1.25,frame:['gallery','float','ink','gallery','float'][i],interactive:w.interactive===true,
+ sourceRepo:'merrypranxter/phosphor_candy_oracle',sourceBlob:w.lab==='prism'?'63b215a07eaea2c2651c2fe8fae4639f4f4139f8':'ccf7f97715ff43d49d19ab8819f3af8d390683d7',
+ recipe:{lab:w.lab,palette:w.palette,settings:w.settings,seed:w.seed,law:w.law,hostMix:w.hostMix}
+})));
 EXHIBITS.push({
  id:'experimental-image-demo',collection:'experimental',title:'Print Study',
  artist:'Museum prototype',medium:'Static vector image',type:'image',
@@ -107,17 +122,18 @@ export function normalizeExhibit(e){
  if(!e||!e.id||!e.title||!COLLECTIONS.some(c=>c[0]===e.collection))return null;
  if(!['image','video','shader'].includes(e.type))return null;
  if(e.type!=='shader'&&(typeof e.src!=='string'||!e.src.trim()))return null;
- if(e.type==='shader'&&!['study-v1','itsamoire-v1','optical-liar-v1','linoleumancy-v1','more-noise-candy-v1'].includes(e.engine))return null;
+ if(e.type==='shader'&&!['study-v1','itsamoire-v1','optical-liar-v1','linoleumancy-v1','more-noise-candy-v1','phosphor-oracle-v1'].includes(e.engine))return null;
  if(e.engine==='itsamoire-v1'&&(!e.recipe||e.collection!=='moire'))return null;
  if(e.engine==='optical-liar-v1'&&(!e.recipe||!['ghost','vortex','boundary'].includes(e.recipe.kernel)||!Array.isArray(e.recipe.palette)||e.recipe.palette.length!==6||!e.recipe.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c))))return null;
  if(e.engine==='linoleumancy-v1'&&(!e.recipe||!Array.isArray(e.recipe.palette)||e.recipe.palette.length!==5||!e.recipe.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c))||!e.recipe.params||!Object.values(e.recipe.params).every(Number.isFinite)))return null;
  if(e.engine==='more-noise-candy-v1'&&(!e.recipe||!Array.isArray(e.recipe.palette)||e.recipe.palette.length!==6||!e.recipe.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c))||!e.recipe.scalar||!e.recipe.post||![...Object.values(e.recipe.scalar),...Object.values(e.recipe.post)].every(Number.isFinite)))return null;
+ if(e.engine==='phosphor-oracle-v1'&&(!e.recipe||!['anatomy','prism'].includes(e.recipe.lab)||!Array.isArray(e.recipe.palette)||e.recipe.palette.length!==5||!e.recipe.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c))||!e.recipe.settings||!['quantum','territories','predation','cannibal'].includes(e.recipe.law)))return null;
  const aspect=Number(e.aspect),seed=Number(e.seed),k=Number(e.kind);
  return {...e,artist:e.artist||'Merrypranxter',medium:e.medium||({image:'Digital print',video:'Animated loop',shader:'Live shader'}[e.type]),
  aspect:Number.isFinite(aspect)?Math.min(3,Math.max(.4,aspect)):1.25,
  seed:Number.isFinite(seed)?seed:1,kind:Number.isFinite(k)?Math.min(4,Math.max(0,k)):4,
  frame:['gallery','float','ink'].includes(e.frame)?e.frame:'gallery',
- interactive:e.type==='shader'&&e.interactive===true&&(e.engine==='study-v1'||e.engine==='linoleumancy-v1'||e.engine==='more-noise-candy-v1'||(e.engine==='optical-liar-v1'&&e.recipe.kernel==='vortex'))};
+ interactive:e.type==='shader'&&e.interactive===true&&(e.engine==='study-v1'||e.engine==='linoleumancy-v1'||e.engine==='more-noise-candy-v1'||e.engine==='phosphor-oracle-v1'||(e.engine==='optical-liar-v1'&&e.recipe.kernel==='vortex'))};
 }
 export function getPage(collection,page=0){
  const seen=new Set(),all=EXHIBITS.map(normalizeExhibit).filter(e=>e&&e.collection===collection&&!seen.has(e.id)&&seen.add(e.id));
