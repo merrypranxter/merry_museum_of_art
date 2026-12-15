@@ -21,11 +21,26 @@ const names={
 };
 const kind={prism:0,glitch:1,fractal:2,moire:3};
 export const PAGE_SIZE=5;
-export const EXHIBITS=COLLECTIONS.flatMap(([collection])=>names[collection].map((title,i)=>({
+export const EXHIBITS=COLLECTIONS.filter(([id])=>id!=='moire').flatMap(([collection])=>names[collection].map((title,i)=>({
  id:collection+'-study-'+(i+1),collection,title,artist:'Museum prototype',
  medium:'Generative study',type:'shader',engine:'study-v1',kind:kind[collection]??4,
  seed:i===4?7:i+1,aspect:1.25,frame:['gallery','float','ink','gallery','float'][i],
  interactive:collection!=='moire'&&[0,2,4].includes(i),placeholder:true
+})));
+// Source-derived works: exact upstream spatial engine, museum-selected recipes.
+const moireRecipes=[
+ ['star-crossed','STAR-CROSSED','prismAttack',11,1.05,.65,.6,.3],
+ ['quasicrystal','QUASICRYSTAL QUEEN','starBruise',47,1.3,.8,.5,.6],
+ ['vortex','VORTEX PELT','ultraviolet',87,1.2,.75,.8,.6],
+ ['lissajous','LISSAJOUS LUNATIC','candyCore',31,1.1,.6,.8,.4],
+ ['supermoire','SUPERMOIRÉ','pinkViolence',73,1.2,.7,.6,.5]
+];
+EXHIBITS.push(...moireRecipes.map(([preset,title,paletteKey,seed,density,beat,warp,twist],i)=>({
+ id:'itsamoire-'+preset,collection:'moire',title,artist:'Merrypranxter',
+ medium:'ITSAMOIRE · Palette-cycling interference',type:'shader',engine:'itsamoire-v1',
+ seed,aspect:1.25,frame:['gallery','float','ink','gallery','float'][i],interactive:false,
+ sourceRepo:'merrypranxter/itsamoire',sourceBlob:'98903611411c9b5e3daa2a9392a0a789b3820321',
+ recipe:{preset,paletteKey,seed,density,beat,warp,twist,offset:0}
 })));
 EXHIBITS.push({
  id:'experimental-image-demo',collection:'experimental',title:'Print Study',
@@ -42,7 +57,8 @@ export function normalizeExhibit(e){
  if(!e||!e.id||!e.title||!COLLECTIONS.some(c=>c[0]===e.collection))return null;
  if(!['image','video','shader'].includes(e.type))return null;
  if(e.type!=='shader'&&(typeof e.src!=='string'||!e.src.trim()))return null;
- if(e.type==='shader'&&e.engine!=='study-v1')return null;
+ if(e.type==='shader'&&!['study-v1','itsamoire-v1'].includes(e.engine))return null;
+ if(e.engine==='itsamoire-v1'&&(!e.recipe||e.collection!=='moire'))return null;
  const aspect=Number(e.aspect),seed=Number(e.seed),k=Number(e.kind);
  return {...e,artist:e.artist||'Merrypranxter',medium:e.medium||({image:'Digital print',video:'Animated loop',shader:'Live shader'}[e.type]),
  aspect:Number.isFinite(aspect)?Math.min(3,Math.max(.4,aspect)):1.25,
