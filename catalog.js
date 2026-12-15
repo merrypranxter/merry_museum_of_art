@@ -21,8 +21,9 @@ const names={
 };
 const kind={prism:0,glitch:1,fractal:2,moire:3};
 export const PAGE_SIZE=5;
+import {feedbackSources} from './engines/shaderslop/feedback-sources.js';
 import {archive} from './engines/shaderslop/archive.js';
-const replacedStudyIds=new Set(['fractal-study-1','fractal-study-2','fractal-study-3','glitch-study-2','experimental-study-1']);
+const replacedStudyIds=new Set(['fractal-study-1','fractal-study-2','fractal-study-3','glitch-study-2','experimental-study-1','experimental-study-2']);
 export const EXHIBITS=COLLECTIONS.filter(([id])=>id!=='moire'&&id!=='optical'&&id!=='pattern'&&id!=='noise'&&id!=='prism').flatMap(([collection])=>names[collection].map((title,i)=>({
  id:collection+'-study-'+(i+1),collection,title,artist:'Museum prototype',
  medium:'Generative study',type:'shader',engine:'study-v1',kind:kind[collection]??4,
@@ -124,6 +125,17 @@ EXHIBITS.push(...archiveWorks.map(w=>({
  staticOnly:w.staticOnly===true,maxQuality:w.maxQuality,sourceRepo:'merrypranxter/shaderslop_designs',sourceFile:archive[w.archiveId].file,sourceBlob:archive[w.archiveId].blob,
  recipe:{archiveId:w.archiveId,start:w.start,speed:w.speed}
 })));
+// Archived stateful works, using their real simulation and display passes.
+EXHIBITS.push(...[
+ {feedbackId:'reaction',collection:'experimental',title:'Dynamic Interactive Design',frame:'ink',maxQuality:1},
+ {feedbackId:'cathedral',collection:'prism',title:'Chimeric Prism Cathedral',frame:'float',maxQuality:1}
+].map(w=>({
+ id:'archive-feedback-'+w.feedbackId,collection:w.collection,title:w.title,artist:'Merrypranxter',
+ medium:'ShaderSlop Designs · Living feedback artwork',type:'shader',engine:'shaderslop-feedback-v1',
+ aspect:1.25,frame:w.frame,interactive:true,maxQuality:w.maxQuality,sourceRepo:'merrypranxter/shaderslop_designs',
+ sourceFile:feedbackSources[w.feedbackId].file,sourceBlob:feedbackSources[w.feedbackId].blob,
+ recipe:{feedbackId:w.feedbackId}
+})));
 EXHIBITS.push({
  id:'experimental-image-demo',collection:'experimental',title:'Print Study',
  artist:'Museum prototype',medium:'Static vector image',type:'image',
@@ -139,19 +151,20 @@ export function normalizeExhibit(e){
  if(!e||!e.id||!e.title||!COLLECTIONS.some(c=>c[0]===e.collection))return null;
  if(!['image','video','shader'].includes(e.type))return null;
  if(e.type!=='shader'&&(typeof e.src!=='string'||!e.src.trim()))return null;
- if(e.type==='shader'&&!['study-v1','itsamoire-v1','optical-liar-v1','linoleumancy-v1','more-noise-candy-v1','phosphor-oracle-v1','shaderslop-v1'].includes(e.engine))return null;
+ if(e.type==='shader'&&!['study-v1','itsamoire-v1','optical-liar-v1','linoleumancy-v1','more-noise-candy-v1','phosphor-oracle-v1','shaderslop-v1','shaderslop-feedback-v1'].includes(e.engine))return null;
  if(e.engine==='itsamoire-v1'&&(!e.recipe||e.collection!=='moire'))return null;
  if(e.engine==='optical-liar-v1'&&(!e.recipe||!['ghost','vortex','boundary'].includes(e.recipe.kernel)||!Array.isArray(e.recipe.palette)||e.recipe.palette.length!==6||!e.recipe.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c))))return null;
  if(e.engine==='linoleumancy-v1'&&(!e.recipe||!Array.isArray(e.recipe.palette)||e.recipe.palette.length!==5||!e.recipe.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c))||!e.recipe.params||!Object.values(e.recipe.params).every(Number.isFinite)))return null;
  if(e.engine==='more-noise-candy-v1'&&(!e.recipe||!Array.isArray(e.recipe.palette)||e.recipe.palette.length!==6||!e.recipe.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c))||!e.recipe.scalar||!e.recipe.post||![...Object.values(e.recipe.scalar),...Object.values(e.recipe.post)].every(Number.isFinite)))return null;
  if(e.engine==='phosphor-oracle-v1'&&(!e.recipe||!['anatomy','prism'].includes(e.recipe.lab)||!Array.isArray(e.recipe.palette)||e.recipe.palette.length!==5||!e.recipe.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c))||!e.recipe.settings||!['quantum','territories','predation','cannibal'].includes(e.recipe.law)))return null;
  if(e.engine==='shaderslop-v1'&&(!e.recipe||!Object.prototype.hasOwnProperty.call(archive,e.recipe.archiveId)||!Number.isFinite(e.recipe.start)||!Number.isFinite(e.recipe.speed)))return null;
+ if(e.engine==='shaderslop-feedback-v1'&&(!e.recipe||!Object.prototype.hasOwnProperty.call(feedbackSources,e.recipe.feedbackId)))return null;
  const aspect=Number(e.aspect),seed=Number(e.seed),k=Number(e.kind);
  return {...e,artist:e.artist||'Merrypranxter',medium:e.medium||({image:'Digital print',video:'Animated loop',shader:'Live shader'}[e.type]),
  aspect:Number.isFinite(aspect)?Math.min(3,Math.max(.4,aspect)):1.25,
  seed:Number.isFinite(seed)?seed:1,kind:Number.isFinite(k)?Math.min(4,Math.max(0,k)):4,
  frame:['gallery','float','ink'].includes(e.frame)?e.frame:'gallery',
- interactive:e.type==='shader'&&e.interactive===true&&(e.engine==='study-v1'||e.engine==='linoleumancy-v1'||e.engine==='more-noise-candy-v1'||e.engine==='phosphor-oracle-v1'||(e.engine==='shaderslop-v1'&&!e.staticOnly&&archive[e.recipe.archiveId].mouse)||(e.engine==='optical-liar-v1'&&e.recipe.kernel==='vortex'))};
+ interactive:e.type==='shader'&&e.interactive===true&&(e.engine==='study-v1'||e.engine==='linoleumancy-v1'||e.engine==='more-noise-candy-v1'||e.engine==='phosphor-oracle-v1'||e.engine==='shaderslop-feedback-v1'||(e.engine==='shaderslop-v1'&&!e.staticOnly&&archive[e.recipe.archiveId].mouse)||(e.engine==='optical-liar-v1'&&e.recipe.kernel==='vortex'))};
 }
 export function getPage(collection,page=0){
  const seen=new Set(),all=EXHIBITS.map(normalizeExhibit).filter(e=>e&&e.collection===collection&&!seen.has(e.id)&&seen.add(e.id));
