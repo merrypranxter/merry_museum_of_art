@@ -23,7 +23,7 @@ const kind={prism:0,glitch:1,fractal:2,moire:3};
 export const PAGE_SIZE=5;
 import {feedbackSources} from './engines/shaderslop/feedback-sources.js';
 import {archive} from './engines/shaderslop/archive.js';
-const replacedStudyIds=new Set(['fractal-study-1','fractal-study-2','fractal-study-3','glitch-study-2','experimental-study-1','experimental-study-2']);
+const replacedStudyIds=new Set(['fractal-study-1','fractal-study-2','fractal-study-3','glitch-study-2','experimental-study-1','experimental-study-2','symmetry-study-2','symmetry-study-3','glyph-study-2','glyph-study-3','glitch-study-1','glitch-study-3','glitch-study-4']);
 export const EXHIBITS=COLLECTIONS.filter(([id])=>id!=='moire'&&id!=='optical'&&id!=='pattern'&&id!=='noise'&&id!=='prism').flatMap(([collection])=>names[collection].map((title,i)=>({
  id:collection+'-study-'+(i+1),collection,title,artist:'Museum prototype',
  medium:'Generative study',type:'shader',engine:'study-v1',kind:kind[collection]??4,
@@ -116,12 +116,19 @@ const archiveWorks=[
  {archiveId:'fractal-rainbow',collection:'fractal',title:'Rainbow Fractal',start:0,speed:.8,frame:'float',maxQuality:2},
  {archiveId:'fractal-acid',collection:'fractal',title:'Acidic Neon Fractal',start:2,speed:.5,frame:'ink',maxQuality:1},
  {archiveId:'glitchscape',collection:'glitch',title:'Glitchscape',start:8.4,speed:0,staticOnly:true,frame:'gallery',maxQuality:2},
- {archiveId:'chromasoup',collection:'experimental',title:'Chromasoup',start:0,speed:.75,frame:'float',maxQuality:2}
+ {archiveId:'chromasoup',collection:'experimental',title:'Chromasoup',start:0,speed:.75,frame:'float',maxQuality:2},
+ {archiveId:'quasi-oscillator',collection:'symmetry',title:'Quasicrystal Oscillator',start:1.7,speed:.45,frame:'gallery',maxQuality:2},
+ {archiveId:'quasifunk',collection:'symmetry',title:'Quasifunk',start:0,speed:.65,frame:'float',maxQuality:2},
+ {archiveId:'tarot',collection:'glyph',title:'Tarot Math',start:1.1,speed:.6,frame:'ink',maxQuality:2,aspect:.8},
+ {archiveId:'iching',collection:'glyph',title:'Acid I Ching',start:0,speed:.6,frame:'float',maxQuality:2},
+ {archiveId:'acid-candy',collection:'glitch',title:'Acidic Candy',start:0,speed:.65,frame:'gallery',maxQuality:2},
+ {archiveId:'glitchiness',collection:'glitch',title:'Glitchiness',start:4.3,speed:0,staticOnly:true,frame:'ink',maxQuality:2},
+ {archiveId:'neon-oracle',collection:'glitch',title:'Neon Trash Oracle',interactive:true,start:0,speed:.5,frame:'float',maxQuality:1}
 ];
 EXHIBITS.push(...archiveWorks.map(w=>({
  id:'archive-'+w.archiveId,collection:w.collection,title:w.title,artist:'Merrypranxter',
  medium:w.staticOnly?'ShaderSlop Designs · Archived shader still':'ShaderSlop Designs · Archived live shader',
- type:'shader',engine:'shaderslop-v1',aspect:1.25,frame:w.frame,interactive:w.interactive===true,
+ type:'shader',engine:'shaderslop-v1',aspect:w.aspect||1.25,frame:w.frame,interactive:w.interactive===true,
  staticOnly:w.staticOnly===true,maxQuality:w.maxQuality,sourceRepo:'merrypranxter/shaderslop_designs',sourceFile:archive[w.archiveId].file,sourceBlob:archive[w.archiveId].blob,
  recipe:{archiveId:w.archiveId,start:w.start,speed:w.speed}
 })));
