@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {oracleAdapter} from './engines/phosphor-oracle/museum-adapter.js';
 import {candyAdapter} from './engines/more-noise-candy/museum-adapter.js';
 import {linoleumAdapter} from './engines/linoleumancy/museum-adapter.js';
 import {opticalAdapter} from './engines/optical-liar/museum-adapter.js';
@@ -20,6 +21,7 @@ const adapters={
  'optical-liar-v1':opticalAdapter,
  'linoleumancy-v1':linoleumAdapter,
  'more-noise-candy-v1':candyAdapter,
+ 'phosphor-oracle-v1':oracleAdapter,
  'study-v1':{
   create(def){
    const uniforms={uTime:{value:0},uKind:{value:def.kind},uSeed:{value:def.seed},uTouch:{value:new T.Vector2()}};
