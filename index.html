@@ -356,7 +356,7 @@ function load(id){unload();roomId=id;room=new T.Group();scene.add(room);
  scene.background.setHex(0xf3f3f3);scene.fog.color.setHex(0xf3f3f3);scene.fog.near=32;scene.fog.far=70;
  if(getWorld(id)){
   holodeck=buildWorld(room,id);bounds=holodeck.layout.bounds;floor=holodeck.floor;floor.userData={type:'floor'};targets.push(floor);
-  scene.background.setHex(holodeck.background);scene.fog.color.setHex(holodeck.background);scene.fog.near=18;scene.fog.far=45;
+  scene.background.setHex(holodeck.background);scene.fog.color.setHex(holodeck.background);scene.fog.near=23;scene.fog.far=76;
   const exit=holodeck.layout.exit;door('worlds','Return to Installations',exit.x,exit.z,exit.rotation);
   $('room').textContent=holodeck.layout.world.title;resetPose(holodeck.layout.spawn.z);return;
  }
