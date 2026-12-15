@@ -296,7 +296,7 @@ function updateExhibits(ms,head){
  head.getWorldPosition(worldPos);head.getWorldDirection(direction);
  let next=null,best=Infinity,nextDistance=Infinity;
  for(const e of exhibits){
-  if(e.type==='image'||e.staticOnly||e.shaderFailed||(e.type==='video'&&e.videoFailed))continue;
+  if(e.type==='image'||e.shaderFailed||(e.type==='video'&&e.videoFailed))continue;
   artVector.copy(e.group.position).sub(worldPos);const d=artVector.length();
   const facing=artVector.normalize().dot(direction);
   const recent=e.interactive&&Number.isFinite(e.lastInput)&&performance.now()-e.lastInput<1600&&d<14;
@@ -308,7 +308,7 @@ function updateExhibits(ms,head){
  }
  if(!governor.level||transition)next=null;
  if(next!==focused){
-  if(focused){focused.mesh.material=focused.still;focused.skin?.pause();focused.motion?.pause();if(focused.type==='video')releaseVideo(focused)}
+  if(focused){focused.mesh.material=focused.still;focused.skin?.pause();focused.motion?.pause();if(focused.type==='video')releaseVideo(focused);if(focused.engine==='more-noise-candy-v1')focused.engineInstance?.resize(256,256)}
   shaderPipeline.release();focused=next;
  }
  for(const e of exhibits){

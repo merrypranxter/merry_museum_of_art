@@ -6,7 +6,7 @@ import {candyAdapter} from './engines/more-noise-candy/museum-adapter.js';
 import {linoleumAdapter} from './engines/linoleumancy/museum-adapter.js';
 import {opticalAdapter} from './engines/optical-liar/museum-adapter.js';
 import {moireAdapter} from './engines/itsamoire/museum-adapter.js';
-import {LEVELS,artworkSize} from './quality.js';
+import {LEVELS,artworkSize,distanceBand} from './quality.js';
 
 const vertex='varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
 const studyFragment=`precision mediump float;varying vec2 vUv;uniform float uTime,uKind,uSeed;uniform vec2 uTouch;
@@ -59,12 +59,12 @@ export class ShaderPipeline{
   this.scene=new T.Scene();this.camera=new T.OrthographicCamera(-1,1,1,-1,0,2);this.camera.position.z=1;
   this.blank=new T.MeshBasicMaterial({color:0x000000});
   this.quad=new T.Mesh(new T.PlaneGeometry(2,2),this.blank);this.quad.frustumCulled=false;this.scene.add(this.quad);
-  this.owner=null;this.last=-Infinity;this.dirty=true;this.width=256;this.height=256;
+  this.owner=null;this.last=-Infinity;this.dirty=true;this.width=256;this.height=256;this.band=null;
  }
  // Bake an immutable preview into its own small target, using a fresh engine
  // so visitors' current edits and the shared live target remain untouched.
  bake(exhibit){
-  const [w,h]=artworkSize(1,exhibit.aspect,1);
+  const [w,h]=artworkSize(1,exhibit.aspect,Infinity);
   const target=new T.WebGLRenderTarget(w,h,{depthBuffer:false,stencilBuffer:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter,type:T.UnsignedByteType});
   target.texture.colorSpace=T.LinearSRGBColorSpace;
   const r=this.renderer,oldTarget=r.getRenderTarget(),oldXR=r.xr.enabled,oldAuto=r.autoClear;
@@ -80,12 +80,17 @@ export class ShaderPipeline{
   finally{this.quad.material=oldMaterial;engine?.dispose();r.debug.onShaderError=oldDebug;r.setRenderTarget(oldTarget,oldFace,oldMip);r.autoClear=oldAuto;r.xr.enabled=oldXR;}
  }
  invalidate(){this.dirty=true}
- release(){this.owner=null;this.quad.material=this.blank;this.dirty=true;this.last=-Infinity}
+ release(){this.owner=null;this.quad.material=this.blank;this.dirty=true;this.last=-Infinity;this.band=null;if(Math.max(this.width,this.height)>512){this.target.setSize(256,256);this.width=this.height=256;}}
  render(exhibit,ms,level,distance){
   if(!level||!exhibit.engineInstance||exhibit.shaderFailed)return false;
   level=Math.min(level,exhibit.maxQuality||3);
-  const [w,h]=artworkSize(level,exhibit.aspect,distance);
+  this.band=distanceBand(distance,this.owner===exhibit?this.band:null);
+  // Feedback simulations keep their established resolution and state.
+  const feedback=exhibit.engine==='shaderslop-feedback-v1';
+  const maxEdge=feedback?256:exhibit.engine==='itsamoire-v1'?512:exhibit.maxQuality===1?384:exhibit.maxQuality===2?768:Infinity;
+  const [w,h]=artworkSize(level,exhibit.aspect,distance,{band:this.band,staticOnly:exhibit.staticOnly,maxEdge});
   const changed=this.owner!==exhibit||w!==this.width||h!==this.height;
+  if(exhibit.staticOnly&&!changed&&!this.dirty)return true;
   // Input never bypasses the frame-rate cap; the latest state is rendered on the next scheduled update.
   if(!changed&&ms-this.last<1000/LEVELS[level].fps-1)return true;
   const r=this.renderer,oldTarget=r.getRenderTarget(),oldXR=r.xr.enabled,oldAuto=r.autoClear;
@@ -95,7 +100,7 @@ export class ShaderPipeline{
    r.xr.enabled=false;r.autoClear=true;
    r.debug.onShaderError=(...args)=>{compileError=true;if(oldDebug)oldDebug(...args);else console.error('Museum artwork shader failed',exhibit.id)};
    if(w!==this.width||h!==this.height){this.target.setSize(w,h);this.width=w;this.height=h}
-   this.quad.material=exhibit.engineInstance.material;exhibit.engineInstance.resize?.(w,h);exhibit.engineInstance.update(ms*.001);exhibit.engineInstance.prepare(r);
+   this.quad.material=exhibit.engineInstance.material;exhibit.engineInstance.resize?.(w,h);exhibit.engineInstance.update(exhibit.staticOnly?0:ms*.001);exhibit.engineInstance.prepare(r);
    r.setRenderTarget(this.target);r.render(this.scene,this.camera);
    if(compileError)throw Error('Shader compilation failed');
    this.owner=exhibit;this.last=ms;this.dirty=false;return true;
