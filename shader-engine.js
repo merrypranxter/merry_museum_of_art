@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {archiveAdapter} from './engines/shaderslop/museum-adapter.js';
 import {oracleAdapter} from './engines/phosphor-oracle/museum-adapter.js';
 import {candyAdapter} from './engines/more-noise-candy/museum-adapter.js';
 import {linoleumAdapter} from './engines/linoleumancy/museum-adapter.js';
@@ -17,6 +18,7 @@ else if(uKind<3.5){float v=sin(p.x*55.+p.y*6.)+sin(p.x*52.-p.y*7.+t);gl_FragColo
 else{f=sin(9.*p.x+3.*sin(p.y*8.+t))+sin(10.*p.y+3.*cos(p.x*7.-t))+cos(12.*r-t);}
 vec3 c=.5+.5*cos(6.28318*(vec3(.05,.37,.69)+f*.19+uSeed*.11+t*.04));c*=.65+.35*sin(f*3.+t);gl_FragColor=vec4(linearRGB(c),1.);}`;
 const adapters={
+ 'shaderslop-v1':archiveAdapter,
  'itsamoire-v1':moireAdapter,
  'optical-liar-v1':opticalAdapter,
  'linoleumancy-v1':linoleumAdapter,
@@ -79,6 +81,7 @@ export class ShaderPipeline{
  release(){this.owner=null;this.quad.material=this.blank;this.dirty=true;this.last=-Infinity}
  render(exhibit,ms,level,distance){
   if(!level||!exhibit.engineInstance||exhibit.shaderFailed)return false;
+  level=Math.min(level,exhibit.maxQuality||3);
   const [w,h]=artworkSize(level,exhibit.aspect,distance);
   const changed=this.owner!==exhibit||w!==this.width||h!==this.height;
   // Input never bypasses the frame-rate cap; the latest state is rendered on the next scheduled update.
