@@ -176,15 +176,15 @@ function artwork({x,y=2.4,z,rot=0,...def}){
  const tex=sourceData?.preview||(def.engine==='study-v1'?preview(def.kind,def.seed):missingPreview());
  const still=new T.MeshBasicMaterial({map:tex});
  const mesh=new T.Mesh(new T.PlaneGeometry(aw,ah),still);mesh.position.z=.101;group.add(mesh);
- const e={...def,mesh,still,tex,group,closed:false,engineInstance:null,sourceData,shaderFailed:sourceFailed,video:null,videoFailed:false,videoReady:false};exhibits.push(e);mesh.userData={type:'art',exhibit:e};targets.push(mesh);
+ const e={...def,mesh,still,tex,group,closed:false,engineInstance:null,bakePending:def.engine==='optical-liar-v1',previewTarget:null,sourceData,shaderFailed:sourceFailed,video:null,videoFailed:false,videoReady:false};exhibits.push(e);mesh.userData={type:'art',exhibit:e};targets.push(mesh);
  if(def.type==='image')setPoster(e,def.src);else if(def.poster)setPoster(e,def.poster);
- if(e.interactive){const lamp=new T.Mesh(new T.SphereGeometry(.075,8,6),gray(0x21cf55));lamp.position.set(0,ah/2+border/2+.18,.12);group.add(lamp)}
+ if(e.interactive){const lamp=new T.Mesh(new T.SphereGeometry(.075,8,6),gray(0x21cf55));lamp.position.set(0,ah/2+border/2+.18,.12);group.add(lamp);e.lamp=lamp}
  group.updateMatrixWorld(true);const pos=new T.Vector3(0,-ah/2-border/2-.36,.12).applyMatrix4(group.matrixWorld);placard(e,Math.max(2.6,aw),.52,pos.x,pos.y,pos.z,rot);
 }
 function unload(){
  if(!room)return;shaderPipeline.release();scene.remove(room);const done=new Set();
  function dispose(x){if(!x||shared.has(x)||done.has(x))return;done.add(x);if(x.map)dispose(x.map);x.dispose?.()}
- for(const e of exhibits){e.closed=true;releaseVideo(e);e.engineInstance?.dispose();dispose(e.still);dispose(e.tex)}
+ for(const e of exhibits){e.closed=true;releaseVideo(e);e.engineInstance?.dispose();if(e.previewTarget){e.still.map=null;e.previewTarget.dispose();}dispose(e.still);dispose(e.tex)}
  room.traverse(o=>{dispose(o.geometry);if(Array.isArray(o.material))o.material.forEach(dispose);else dispose(o.material)});
  targets=[];exhibits=[];obstacles=[];active=null;focused=null;renderer.renderLists.dispose()
 }
@@ -203,7 +203,16 @@ function resetArtwork(e){
  if(!e?.interactive||!ensureEngine(e))return;
  e.engineInstance.reset();shaderPipeline.invalidate();
 }
+let lastBake=-Infinity;
+function bakeNextPreview(ms){
+ if(transition||governor.level<1||ms-lastBake<350)return;
+ const e=exhibits.find(e=>e.bakePending&&!e.closed&&!e.shaderFailed);if(!e)return;
+ lastBake=ms;e.bakePending=false;
+ const target=shaderPipeline.bake(e);if(!target){e.shaderFailed=true;if(e.lamp)e.lamp.visible=false;return;}
+ e.tex.dispose();e.tex=null;e.previewTarget=target;e.still.map=target.texture;e.still.needsUpdate=true;
+}
 function updateExhibits(ms,head){
+ bakeNextPreview(ms);
  head.getWorldPosition(worldPos);head.getWorldDirection(direction);
  let next=null,best=Infinity,nextDistance=Infinity;
  for(const e of exhibits){
@@ -226,7 +235,7 @@ function updateExhibits(ms,head){
   if(e!==focused){e.mesh.material=e.still;continue}
   if(e.type==='shader'){
    const ok=ensureEngine(e)&&shaderPipeline.render(e,ms,governor.level,nextDistance);
-   e.mesh.material=ok?shaderPipeline.display:e.still;
+   e.mesh.material=ok?shaderPipeline.display:e.still;if(e.shaderFailed&&e.lamp)e.lamp.visible=false;
   }else if(e.type==='video'){
    startVideo(e);e.mesh.material=e.videoReady&&e.videoMat?e.videoMat:e.still;
   }
@@ -265,7 +274,7 @@ function toggleSeat(){if(transition||pendingCenter)return;
  else camera.position.y=seated?1.25:1.65;
 }
 function blocker(mesh,x,z,rx,rz){mesh.userData={type:'blocked'};targets.push(mesh);obstacles.push({x,z,rx,rz})}
-function load(id){unload();roomId=id;room=new T.Group();scene.add(room);if(id==='atrium'){shell(28,28,9);draftArchitecture(28,28,9,true);for(let x of [-9,9])for(let z of [-8,0,8]){column(x,z,8.4);obstacles.push({x,z,rx:.65,rz:.65})}textPlane('MERRY MUSEUM OF ART',10,1.4,0,6,-13.7);for(let i=0;i<collections.length;i++){let [key,label]=collections[i];if(i<4)door(key,label,-13.7,-9+i*6,Math.PI/2);else if(i<8)door(key,label,13.7,-9+(i-4)*6,-Math.PI/2);else door(key,label,-8+(i-8)*8,-13.7,0)}for(let x of [-4,4]){blocker(solid(3,.42,.9,x,.42,7),x,7,1.5,.45);solid(2.6,.4,.65,x,.2,7,pale)}$('room').textContent='Grand Atrium';resetPose(10)}else{
+function load(id){unload();roomId=id;room=new T.Group();scene.add(room);if(id==='atrium'){shell(28,28,9);draftArchitecture(28,28,9,true);for(let x of [-9,9])for(let z of [-8,0,8]){column(x,z,8.4);obstacles.push({x,z,rx:.65,rz:.65})}textPlane('MERRY MUSEUM OF ART',10,1.4,0,6,-13.7);for(let i=0;i<collections.length;i++){let [key,label]=collections[i];if(i<4)door(key,label,-13.7,-9+i*6,Math.PI/2);else if(i<8)door(key,label,13.7,-9+(i-4)*6,-Math.PI/2);else door(key,label,-9+(i-8)*6,-13.7,0)}for(let x of [-4,4]){blocker(solid(3,.42,.9,x,.42,7),x,7,1.5,.45);solid(2.6,.4,.65,x,.2,7,pale)}$('room').textContent='Grand Atrium';resetPose(10)}else{
  const [collection,pageStr]=id.split('@');const page=getPage(collection,Number(pageStr)||0);
  shell(16,23,6.5);draftArchitecture(16,23,6.5);
  let label=collections.find(c=>c[0]===collection)?.[1]||collection;
