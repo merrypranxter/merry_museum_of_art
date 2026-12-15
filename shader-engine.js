@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {candyAdapter} from './engines/more-noise-candy/museum-adapter.js';
 import {linoleumAdapter} from './engines/linoleumancy/museum-adapter.js';
 import {opticalAdapter} from './engines/optical-liar/museum-adapter.js';
 import {moireAdapter} from './engines/itsamoire/museum-adapter.js';
@@ -18,6 +19,7 @@ const adapters={
  'itsamoire-v1':moireAdapter,
  'optical-liar-v1':opticalAdapter,
  'linoleumancy-v1':linoleumAdapter,
+ 'more-noise-candy-v1':candyAdapter,
  'study-v1':{
   create(def){
    const uniforms={uTime:{value:0},uKind:{value:def.kind},uSeed:{value:def.seed},uTouch:{value:new T.Vector2()}};
@@ -37,7 +39,7 @@ const adapters={
 export function createArtworkEngine(def){
  const adapter=adapters[def.engine];if(!adapter)throw Error('Unsupported shader engine '+def.engine);
  const state=adapter.create(def);
- return {material:state.material,update:t=>adapter.update(state,t),resize:(w,h)=>adapter.resize?.(state,w,h),
+ return {material:state.material,update:t=>adapter.update(state,t),resize:(w,h)=>adapter.resize?.(state,w,h),prepare:r=>adapter.prepare?.(state,r),
   input:event=>adapter.input?.(state,event),reset:()=>adapter.reset?.(state,def),dispose:()=>adapter.dispose(state)};
 }
 // Exactly one offscreen target and one display material. The renderer's XR
@@ -65,7 +67,7 @@ export class ShaderPipeline{
   try{
    engine=createArtworkEngine(exhibit);engine.resize(w,h);engine.update(0);
    r.xr.enabled=false;r.autoClear=true;r.debug.onShaderError=(...args)=>{compileError=true;if(oldDebug)oldDebug(...args);};
-   this.quad.material=engine.material;r.setRenderTarget(target);r.render(this.scene,this.camera);
+   engine.prepare(r);this.quad.material=engine.material;r.setRenderTarget(target);r.render(this.scene,this.camera);
    if(compileError)throw Error('Preview shader compilation failed');
    return target;
   }catch(error){target.dispose();console.warn('Preview bake failed',exhibit.id,error);return null}
@@ -86,7 +88,7 @@ export class ShaderPipeline{
    r.xr.enabled=false;r.autoClear=true;
    r.debug.onShaderError=(...args)=>{compileError=true;if(oldDebug)oldDebug(...args);else console.error('Museum artwork shader failed',exhibit.id)};
    if(w!==this.width||h!==this.height){this.target.setSize(w,h);this.width=w;this.height=h}
-   this.quad.material=exhibit.engineInstance.material;exhibit.engineInstance.resize?.(w,h);exhibit.engineInstance.update(ms*.001);
+   this.quad.material=exhibit.engineInstance.material;exhibit.engineInstance.resize?.(w,h);exhibit.engineInstance.update(ms*.001);exhibit.engineInstance.prepare(r);
    r.setRenderTarget(this.target);r.render(this.scene,this.camera);
    if(compileError)throw Error('Shader compilation failed');
    this.owner=exhibit;this.last=ms;this.dirty=false;return true;
