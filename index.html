@@ -256,10 +256,11 @@ function sculpture(def,x,z){
  placard(plaque,2.2,.38,x,.48,z+1.17,0);
 }
 function unload(){
- if(!room)return;holodeck=null;shaderPipeline.release();scene.remove(room);const done=new Set();
+ if(!room)return;const atmosphereResources=holodeck?.atmosphere.resources||[];holodeck=null;shaderPipeline.release();scene.remove(room);const done=new Set();
  function dispose(x){if(!x||shared.has(x)||done.has(x))return;done.add(x);if(x.map)dispose(x.map);x.dispose?.()}
  for(const e of exhibits){e.closed=true;releaseVideo(e);e.engineInstance?.dispose();if(e.skin){e.skin.dispose();done.add(e.skin.material);}if(e.previewTarget){e.still.map=null;e.previewTarget.dispose();}dispose(e.still);dispose(e.tex)}
  room.traverse(o=>{dispose(o.geometry);if(Array.isArray(o.material))o.material.forEach(dispose);else dispose(o.material)});
+ atmosphereResources.forEach(dispose);
  targets=[];exhibits=[];obstacles=[];doors=[];active=null;focused=null;renderer.renderLists.dispose()
 }
 function ensureEngine(e){
@@ -508,11 +509,14 @@ function move(dt){
 }
 function renderMuseum(){
  const e=focused?.type==='sculpture'?focused:null;
- if(!e){renderer.render(scene,camera);return}
+ const atmosphere=holodeck?.atmosphere;
+ if(!e&&(!atmosphere||atmosphere.failed)){renderer.render(scene,camera);return}
  const previous=renderer.debug.onShaderError;
  try{
   renderer.debug.onShaderError=(gl,program,vs,fs)=>{
-   if((gl.getShaderSource(fs)||'').includes('uniform vec3 uPalette[5],uTouch')){
+   const source=gl.getShaderSource(fs)||'';
+   if(atmosphere&&source.includes('uAstralAtmosphere')){atmosphere.fail();console.warn('Installation atmosphere failed; retaining static walls');}
+   if(e&&source.includes('uniform vec3 uPalette[5],uTouch')){
     e.shaderFailed=true;e.skin.pause();e.motion.pause();if(e.lamp)e.lamp.visible=false;
     console.warn('Living sculpture shader failed; using static pigment',e.id);
    }
@@ -520,7 +524,7 @@ function renderMuseum(){
    else console.error('Museum shader compilation failed',gl.getProgramInfoLog(program));
   };
   renderer.render(scene,camera);
- }finally{renderer.debug.onShaderError=previous;if(e.shaderFailed)e.mesh.material=e.still;}
+ }finally{renderer.debug.onShaderError=previous;if(e?.shaderFailed)e.mesh.material=e.still;}
 }
 function updateBeams(){
  if(!renderer.xr.isPresenting)return;
