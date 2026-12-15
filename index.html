@@ -5,6 +5,7 @@
 <body><div id="hud"><header><h1>MERRY MUSEUM OF ART</h1><div id="room">Grand Atrium</div><div id="status">Initializing…</div><button id="vr">Enter VR</button><button id="home">Atrium</button><button id="center">Recenter</button><button id="seat">Seated: off</button><label> Pace <select id="pace"><option value="1.2">Slow</option><option value="2.0" selected>Normal</option><option value="3.0">Fast</option></select></label><label> Turn <select id="turn"><option value="15">15°</option><option value="30" selected>30°</option><option value="45">45°</option></select></label><button id="record">Record</button></header><footer>WASD / arrows · drag to look or touch interactive art · R resets artwork · click doors. VR: left stick move, right stick snap turn, trigger select / teleport (or walk into a doorway), grip reset art, Y atrium, B recenter, A seated mode.</footer></div><div id="cross">+</div><div id="touch"><div style="text-align:center"><button data-key="w">↑</button></div><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div>
 <script type="module">
 import * as T from 'three';
+import {createLivingSkin} from './engines/shapeshift/living-skin.js';
 import {makeSculpture} from './engines/shapeshift/museum-sculpture.js';
 import {approachDoor,validDestination} from './navigation.js';
 import {COLLECTIONS as collections,getPage} from './catalog.js';
@@ -243,7 +244,10 @@ function sculpture(def,x,z){
  solid(2.3,.66,2.3,x,.51,z);
  solid(2.55,.13,2.55,x,.905,z);
  mesh.position.set(x,.97-g.boundingBox.min.y,z);room.add(mesh);
- mesh.userData={type:'blocked'};targets.push(mesh);
+ const skin=createLivingSkin(def),still=mesh.material;
+ const e={...def,mesh,group:mesh,skin,still,closed:false};exhibits.push(e);
+ mesh.userData={type:'art',exhibit:e};targets.push(mesh);
+ if(e.interactive){const lamp=new T.Mesh(new T.SphereGeometry(.075,8,6),gray(0x21cf55));lamp.position.set(x+1.02,1.055,z+1.02);room.add(lamp);e.lamp=lamp;}
  // Bound the full footprint, including any form wider than its plinth.
  const plaque={...def,medium:def.medium+' · '+Math.round(triangles).toLocaleString()+' triangles'};
  placard(plaque,2.2,.38,x,.48,z+1.17,0);
@@ -251,7 +255,7 @@ function sculpture(def,x,z){
 function unload(){
  if(!room)return;shaderPipeline.release();scene.remove(room);const done=new Set();
  function dispose(x){if(!x||shared.has(x)||done.has(x))return;done.add(x);if(x.map)dispose(x.map);x.dispose?.()}
- for(const e of exhibits){e.closed=true;releaseVideo(e);e.engineInstance?.dispose();if(e.previewTarget){e.still.map=null;e.previewTarget.dispose();}dispose(e.still);dispose(e.tex)}
+ for(const e of exhibits){e.closed=true;releaseVideo(e);e.engineInstance?.dispose();e.skin?.dispose();if(e.previewTarget){e.still.map=null;e.previewTarget.dispose();}dispose(e.still);dispose(e.tex)}
  room.traverse(o=>{dispose(o.geometry);if(Array.isArray(o.material))o.material.forEach(dispose);else dispose(o.material)});
  targets=[];exhibits=[];obstacles=[];doors=[];active=null;focused=null;renderer.renderLists.dispose()
 }
@@ -261,14 +265,16 @@ function ensureEngine(e){
  return true;
 }
 function exhibitInput(e,type,uv){
- if(!e?.interactive||!ensureEngine(e))return false;
- e.engineInstance.input({type,uv});
+ if(!e?.interactive||e.closed)return false;
+ if(e.type==='sculpture'){e.skin.input({type,point:uv});}
+ else{if(!ensureEngine(e))return false;e.engineInstance.input({type,uv});}
  if(type==='start'||type==='move'){active=e;e.lastInput=performance.now();shaderPipeline.invalidate()}
  return true;
 }
 function resetArtwork(e){
- if(!e?.interactive||!ensureEngine(e))return;
- e.engineInstance.reset();shaderPipeline.invalidate();
+ if(!e?.interactive||e.closed)return;
+ if(e.type==='sculpture'){e.skin.reset();return;}
+ if(!ensureEngine(e))return;e.engineInstance.reset();shaderPipeline.invalidate();
 }
 let lastBake=-Infinity;
 function bakeNextPreview(ms){
@@ -295,12 +301,13 @@ function updateExhibits(ms,head){
  }
  if(!governor.level||transition)next=null;
  if(next!==focused){
-  if(focused){focused.mesh.material=focused.still;if(focused.type==='video')releaseVideo(focused)}
+  if(focused){focused.mesh.material=focused.still;focused.skin?.pause();if(focused.type==='video')releaseVideo(focused)}
   shaderPipeline.release();focused=next;
  }
  for(const e of exhibits){
   if(e!==focused){e.mesh.material=e.still;continue}
-  if(e.type==='shader'){
+  if(e.type==='sculpture'){e.skin.update(ms,governor.level);e.mesh.material=e.skin.material;}
+  else if(e.type==='shader'){
    const ok=ensureEngine(e)&&shaderPipeline.render(e,ms,governor.level,nextDistance);
    e.mesh.material=ok?shaderPipeline.display:e.still;if(e.shaderFailed&&e.lamp)e.lamp.visible=false;
   }else if(e.type==='video'){
@@ -368,7 +375,8 @@ function load(id){unload();roomId=id;room=new T.Group();scene.add(room);if(id===
 }}
 
 function hit(origin,dir){ray.set(origin,dir);ray.far=40;return ray.intersectObjects(targets,false)[0]}
-function action(h){if(!h||transition||pendingCenter)return;let data=h.object.userData;if(data.type==='door'){travel(data.id);return}if(data.type==='floor'){let x=T.MathUtils.clamp(h.point.x,-bounds.x,bounds.x),z=T.MathUtils.clamp(h.point.z,-bounds.z,bounds.z);if(clearPoint(x,z))travel(null,{x,z});return}if(data.type==='art'){let e=data.exhibit;if(!e.interactive)return;exhibitInput(e,'start',h.uv);exhibitInput(e,'end',h.uv)}}
+function interactionCoord(h){const e=h?.object.userData.exhibit;return e?.type==='sculpture'?e.mesh.worldToLocal(h.point.clone()).toArray():h?.uv;}
+function action(h){if(!h||transition||pendingCenter)return;let data=h.object.userData;if(data.type==='door'){travel(data.id);return}if(data.type==='floor'){let x=T.MathUtils.clamp(h.point.x,-bounds.x,bounds.x),z=T.MathUtils.clamp(h.point.z,-bounds.z,bounds.z);if(clearPoint(x,z))travel(null,{x,z});return}if(data.type==='art'){let e=data.exhibit;if(!e.interactive)return;exhibitInput(e,'start',interactionCoord(h));exhibitInput(e,'end',interactionCoord(h))}}
 let keys=new Set();addEventListener('keydown',e=>{keys.add(e.key.toLowerCase());if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault()});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
 document.querySelectorAll('[data-key]').forEach(b=>{b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)};b.onpointerup=b.onpointercancel=()=>keys.delete(b.dataset.key)});
 function pointerHit(e){
@@ -380,12 +388,12 @@ renderer.domElement.addEventListener('pointerdown',e=>{
  if(renderer.xr.isPresenting||transition||pendingCenter||drag)return;
  const h=pointerHit(e);const art=h?.object.userData.exhibit;
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,dist:0,art:null};
- if(art?.interactive&&exhibitInput(art,'start',h.uv))drag.art=art;
+ if(art?.interactive&&exhibitInput(art,'start',interactionCoord(h)))drag.art=art;
  renderer.domElement.setPointerCapture(e.pointerId);
 });
 renderer.domElement.addEventListener('pointermove',e=>{
  if(!drag||e.pointerId!==drag.id||renderer.xr.isPresenting)return;
- if(drag.art){const h=pointerHit(e);if(h?.object.userData.exhibit===drag.art)exhibitInput(drag.art,'move',h.uv);return}
+ if(drag.art){const h=pointerHit(e);if(h?.object.userData.exhibit===drag.art)exhibitInput(drag.art,'move',interactionCoord(h));return}
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.dist+=Math.abs(dx)+Math.abs(dy);drag.x=e.clientX;drag.y=e.clientY;
  yaw-=dx*.004;pitch=T.MathUtils.clamp(pitch-dy*.004,-1.3,1.3);camera.rotation.set(pitch,yaw,0,'YXZ')
 });
@@ -422,7 +430,7 @@ function xrHit(source,frame){
 function beginXRInput(event){
  if(transition||pendingCenter)return false;
  const h=xrHit(event.inputSource,event.frame),e=h?.object.userData.exhibit;
- if(e?.interactive&&exhibitInput(e,'start',h.uv)){heldSources.set(event.inputSource,e);return true;}
+ if(e?.interactive&&exhibitInput(e,'start',interactionCoord(h))){heldSources.set(event.inputSource,e);return true;}
  if(h&&h.object.userData.type!=='art'&&h.object.userData.type!=='blocked'){action(h);return true;}return false;
 }
 function endXRInput(source){const e=heldSources.get(source);if(e)exhibitInput(e,'end');heldSources.delete(source)}
@@ -434,7 +442,7 @@ function bindXRInput(s){
 }
 function updateHeldArt(frame){
  if(!renderer.xr.isPresenting||transition)return;
- for(const [source,e] of heldSources){if(e.closed){heldSources.delete(source);continue}const h=xrHit(source,frame);if(h?.object.userData.exhibit===e)exhibitInput(e,'move',h.uv)}
+ for(const [source,e] of heldSources){if(e.closed){heldSources.delete(source);continue}const h=xrHit(source,frame);if(h?.object.userData.exhibit===e)exhibitInput(e,'move',interactionCoord(h))}
 }
 let session=null;$('vr').onclick=async()=>{try{if(session){await session.end();return}if(!navigator.xr||!await navigator.xr.isSessionSupported('immersive-vr'))throw Error('Immersive VR unavailable on this device');session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:['bounded-floor']});session.addEventListener('end',()=>{session=null;pendingCenter=null;transition=null;setFade(0);governor.reset(2);lastTime=frames=elapsed=0;heldSources.clear();for(const c of controllers)c.userData.heldArt=null;$('vr').textContent='Enter VR';$('hud').style.display='';$('cross').style.display='';resetPose(roomId==='atrium'?10:7)});await renderer.xr.setSession(session);bindXRInput(session);governor.reset(2);lastTime=frames=elapsed=0;camera.position.set(0,0,0);camera.rotation.set(0,0,0);rig.rotation.set(0,0,0);pendingCenter={x:0,z:roomId==='atrium'?10:7,heading:0,frames:3};$('vr').textContent='Exit VR';$('hud').style.display='none';$('cross').style.display='none'}catch(e){$('status').textContent=e.message;session=null}};
 $('home').onclick=()=>travel('atrium');$('center').onclick=recenter;$('seat').onclick=toggleSeat;$('pace').onchange=e=>speed=Number(e.target.value);$('turn').onchange=e=>turnDegrees=Number(e.target.value);let rec=null,chunks=[];$('record').onclick=()=>{try{if(rec?.state==='recording'){rec.stop();return}let stream=renderer.domElement.captureStream(30);rec=new MediaRecorder(stream);chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{let url=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType}));let a=document.createElement('a');a.href=url;a.download='museum-visit.'+(rec.mimeType.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);stream.getTracks().forEach(t=>t.stop());$('record').textContent='Record'};rec.start();$('record').textContent='Stop recording'}catch(e){$('status').textContent=e.message}};
@@ -494,7 +502,7 @@ renderer.setAnimationLoop((ms,frame)=>{
   fps=1000*frames/elapsed;
   const target=renderer.xr.isPresenting?(session?.frameRate||72):60;
   governor.sample(fps,target,elapsed*.001);
-  $('status').textContent=Math.round(fps)+' fps · '+LEVELS[governor.level].label+' · '+(focused?.type==='shader'?shaderPipeline.width+'×'+shaderPipeline.height:'no live shader');
+  $('status').textContent=Math.round(fps)+' fps · '+LEVELS[governor.level].label+' · '+(focused?.type==='shader'?shaderPipeline.width+'×'+shaderPipeline.height:focused?.type==='sculpture'?'living sculpture':'no live shader');
   frames=elapsed=0;
  }
 });
