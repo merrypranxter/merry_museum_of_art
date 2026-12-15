@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {moireAdapter} from './engines/itsamoire/museum-adapter.js';
 import {LEVELS,artworkSize} from './quality.js';
 
 const vertex='varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
@@ -12,6 +13,7 @@ else if(uKind<3.5){float v=sin(p.x*55.+p.y*6.)+sin(p.x*52.-p.y*7.+t);gl_FragColo
 else{f=sin(9.*p.x+3.*sin(p.y*8.+t))+sin(10.*p.y+3.*cos(p.x*7.-t))+cos(12.*r-t);}
 vec3 c=.5+.5*cos(6.28318*(vec3(.05,.37,.69)+f*.19+uSeed*.11+t*.04));c*=.65+.35*sin(f*3.+t);gl_FragColor=vec4(linearRGB(c),1.);}`;
 const adapters={
+ 'itsamoire-v1':moireAdapter,
  'study-v1':{
   create(def){
    const uniforms={uTime:{value:0},uKind:{value:def.kind},uSeed:{value:def.seed},uTouch:{value:new T.Vector2()}};
