@@ -83,11 +83,11 @@ export class ShaderPipeline{
  release(){this.owner=null;this.quad.material=this.blank;this.dirty=true;this.last=-Infinity;this.band=null;if(Math.max(this.width,this.height)>512){this.target.setSize(256,256);this.width=this.height=256;}}
  render(exhibit,ms,level,distance){
   if(!level||!exhibit.engineInstance||exhibit.shaderFailed)return false;
-  level=Math.min(level,exhibit.maxQuality||3);
+  level=exhibit.staticOnly?level:Math.min(level,exhibit.maxQuality||3);
   this.band=distanceBand(distance,this.owner===exhibit?this.band:null);
   // Feedback simulations keep their established resolution and state.
   const feedback=exhibit.engine==='shaderslop-feedback-v1';
-  const maxEdge=feedback?256:exhibit.engine==='itsamoire-v1'?512:exhibit.maxQuality===1?384:exhibit.maxQuality===2?768:Infinity;
+  const maxEdge=feedback?256:exhibit.engine==='itsamoire-v1'?512:exhibit.staticOnly?2048:exhibit.maxQuality===1?384:exhibit.maxQuality===2?768:Infinity;
   const [w,h]=artworkSize(level,exhibit.aspect,distance,{band:this.band,staticOnly:exhibit.staticOnly,maxEdge});
   const changed=this.owner!==exhibit||w!==this.width||h!==this.height;
   if(exhibit.staticOnly&&!changed&&!this.dirty)return true;
