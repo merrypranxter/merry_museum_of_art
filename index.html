@@ -5,6 +5,7 @@
 <body><div id="hud"><header><h1>MERRY MUSEUM OF ART</h1><div id="room">Grand Atrium</div><div id="status">Initializing…</div><button id="vr">Enter VR</button><button id="home">Atrium</button><button id="center">Recenter</button><button id="seat">Seated: off</button><label> Pace <select id="pace"><option value="1.2">Slow</option><option value="2.0" selected>Normal</option><option value="3.0">Fast</option></select></label><label> Turn <select id="turn"><option value="15">15°</option><option value="30" selected>30°</option><option value="45">45°</option></select></label><button id="record">Record</button></header><footer>WASD / arrows · drag to look or touch interactive art · R resets artwork · click doors. VR: left stick move, right stick snap turn, trigger select / teleport (or walk into a doorway), grip reset art, Y atrium, B recenter, A seated mode.</footer></div><div id="cross">+</div><div id="touch"><div style="text-align:center"><button data-key="w">↑</button></div><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div>
 <script type="module">
 import * as T from 'three';
+import {makeSculpture} from './engines/shapeshift/museum-sculpture.js';
 import {approachDoor,validDestination} from './navigation.js';
 import {COLLECTIONS as collections,getPage} from './catalog.js';
 import {ShaderPipeline,createArtworkEngine} from './shader-engine.js';
@@ -234,6 +235,19 @@ function artwork({x,y=2.4,z,rot=0,...def}){
  if(e.interactive){const lamp=new T.Mesh(new T.SphereGeometry(.075,8,6),gray(0x21cf55));lamp.position.set(0,ah/2+border/2+.18,.12);group.add(lamp);e.lamp=lamp}
  group.updateMatrixWorld(true);const pos=new T.Vector3(0,-ah/2-border/2-.36,.12).applyMatrix4(group.matrixWorld);placard(e,Math.max(2.6,aw),.52,pos.x,pos.y,pos.z,rot);
 }
+function sculpture(def,x,z){
+ const {mesh,triangles}=makeSculpture(def);
+ const g=mesh.geometry;
+ const base=solid(2.6,.18,2.6,x,.09,z);
+ blocker(base,x,z,1.3,1.3);
+ solid(2.3,.66,2.3,x,.51,z);
+ solid(2.55,.13,2.55,x,.905,z);
+ mesh.position.set(x,.97-g.boundingBox.min.y,z);room.add(mesh);
+ mesh.userData={type:'blocked'};targets.push(mesh);
+ // Bound the full footprint, including any form wider than its plinth.
+ const plaque={...def,medium:def.medium+' · '+Math.round(triangles).toLocaleString()+' triangles'};
+ placard(plaque,2.2,.38,x,.48,z+1.17,0);
+}
 function unload(){
  if(!room)return;shaderPipeline.release();scene.remove(room);const done=new Set();
  function dispose(x){if(!x||shared.has(x)||done.has(x))return;done.add(x);if(x.map)dispose(x.map);x.dispose?.()}
@@ -338,7 +352,17 @@ function load(id){unload();roomId=id;room=new T.Group();scene.add(room);if(id===
  if(page.page>0)door(collection+'@'+(page.page-1),'Previous Gallery',-5,11.2,Math.PI);
  if(page.page+1<page.total)door(collection+'@'+(page.page+1),'Next Gallery',5,11.2,Math.PI);
  const slots=[{x:-7.7,z:-5,rot:Math.PI/2},{x:-7.7,z:3,rot:Math.PI/2},{x:7.7,z:-5,rot:-Math.PI/2},{x:7.7,z:3,rot:-Math.PI/2},{x:0,z:-11.2,rot:0}];
- page.items.forEach((e,i)=>{try{artwork({...e,...slots[i]})}catch(error){console.warn('Exhibit unavailable',e.id,error);const slot=slots[i];textPlane('Artwork unavailable',2.5,.5,slot.x,2.4,slot.z,slot.rot,true)}});
+ let wallIndex=0,formIndex=0;
+ const formSlots=[[-3.65,2],[3.65,2],[0,-5.6]];
+ if(page.items.some(e=>e.type==='sculpture')){
+  room.add(new T.HemisphereLight(0xffffff,0x999999,1.55));
+  const key=new T.DirectionalLight(0xffffff,2.1);key.position.set(-4,8,5);room.add(key);
+  const fill=new T.DirectionalLight(0xffffff,.85);fill.position.set(5,4,-6);room.add(fill);
+ }
+ for(const e of page.items){
+  if(e.type==='sculpture'){const [x,z]=formSlots[formIndex++]||[0,-5.6];try{sculpture(e,x,z)}catch(error){console.warn('Sculpture unavailable',e.id,error);textPlane('Sculpture unavailable',2.5,.5,x,1.5,z,0,true)}}
+  else{const slot=slots[wallIndex++];try{artwork({...e,...slot})}catch(error){console.warn('Exhibit unavailable',e.id,error);textPlane('Artwork unavailable',2.5,.5,slot.x,2.4,slot.z,slot.rot,true)}}
+ }
  if(!page.items.length)textPlane('Exhibition in preparation',6,.7,0,2.4,-11.2);
  $('room').textContent=label+(page.total>1?' · '+(page.page+1)+'/'+page.total:'');resetPose(7)
 }}
