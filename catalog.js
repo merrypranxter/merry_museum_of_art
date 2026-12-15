@@ -151,8 +151,8 @@ const sculptureWorks=[
 ];
 EXHIBITS.push(...sculptureWorks.map(w=>({
  id:w.id,collection:'sculpture',title:w.title,artist:'Merrypranxter',medium:'Shapeshift 3D · Mathematical sculpture',
- type:'sculpture',engine:'shapeshift-v1',interactive:false,sourceRepo:'merrypranxter/shapeshift_3D',
- sourceBlob:'4e275f944fd0921cb1ae0a65238f941ed55277bc',recipe:{shape:w.shape,palette:w.palette}
+ type:'sculpture',engine:'shapeshift-v1',interactive:w.id!=='shape-knot',sourceRepo:'merrypranxter/shapeshift_3D',
+ sourceBlob:'4e275f944fd0921cb1ae0a65238f941ed55277bc',recipe:{shape:w.shape,palette:w.palette,skinMode:sculptureWorks.indexOf(w)}
 })));
 EXHIBITS.push({
  id:'experimental-image-demo',collection:'experimental',title:'Print Study',
@@ -183,7 +183,7 @@ export function normalizeExhibit(e){
  aspect:Number.isFinite(aspect)?Math.min(3,Math.max(.4,aspect)):1.25,
  seed:Number.isFinite(seed)?seed:1,kind:Number.isFinite(k)?Math.min(4,Math.max(0,k)):4,
  frame:['gallery','float','ink'].includes(e.frame)?e.frame:'gallery',
- interactive:e.type==='shader'&&e.interactive===true&&(e.engine==='study-v1'||e.engine==='linoleumancy-v1'||e.engine==='more-noise-candy-v1'||e.engine==='phosphor-oracle-v1'||e.engine==='shaderslop-feedback-v1'||(e.engine==='shaderslop-v1'&&!e.staticOnly&&archive[e.recipe.archiveId].mouse)||(e.engine==='optical-liar-v1'&&e.recipe.kernel==='vortex'))};
+ interactive:(e.type==='sculpture'&&e.engine==='shapeshift-v1'&&e.interactive===true)||(e.type==='shader'&&e.interactive===true&&(e.engine==='study-v1'||e.engine==='linoleumancy-v1'||e.engine==='more-noise-candy-v1'||e.engine==='phosphor-oracle-v1'||e.engine==='shaderslop-feedback-v1'||(e.engine==='shaderslop-v1'&&!e.staticOnly&&archive[e.recipe.archiveId].mouse)||(e.engine==='optical-liar-v1'&&e.recipe.kernel==='vortex')))};
 }
 export function getPage(collection,page=0){
  const seen=new Set(),all=EXHIBITS.map(normalizeExhibit).filter(e=>e&&e.collection===collection&&!seen.has(e.id)&&seen.add(e.id));
