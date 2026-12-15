@@ -11,7 +11,7 @@ import {WORLDS,getWorld,buildWorld} from './engines/worlds/holodeck.js';
 import {createKineticMotion} from './engines/shapeshift/kinetic-motion.js';
 import {createLivingSkin} from './engines/shapeshift/living-skin.js';
 import {makeSculpture} from './engines/shapeshift/museum-sculpture.js';
-import {approachDoor,validDestination} from './navigation.js';
+import {approachDoor,validDestination,stickAxes,walkingVector,safeStep} from './navigation.js';
 import {COLLECTIONS as collections,getPage} from './catalog.js';
 import {ShaderPipeline,createArtworkEngine} from './shader-engine.js';
 import {createGovernor,LEVELS} from './quality.js';
@@ -29,12 +29,25 @@ const fadeMesh=new T.Mesh(new T.SphereGeometry(.4,12,8),fadeMat);fadeMesh.render
 let transition=null, pendingCenter=null, seated=false, speed=2, turnDegrees=30;
 const headLocal=new T.Vector3(), headForward=new T.Vector3(), yAxis=new T.Vector3(0,1,0);
 const centerPosition=new T.Vector3();
-// Three updates the user camera from the XR viewer pose during render. Its parent is the locomotion rig.
-function headCamera(){return camera}
+// Read the current viewer pose before movement, rather than relying on
+// Three's render-time camera update (which may still be one frame behind).
+const trackedHead=new T.PerspectiveCamera();rig.add(trackedHead);
+let poseReady=false,spawnZ=10;
+function updateTracking(frame){
+ if(!renderer.xr.isPresenting){poseReady=false;return true;}
+ const ref=renderer.xr.getReferenceSpace();
+ if(!frame||!ref)return false;
+ let pose;try{pose=frame.getViewerPose(ref)}catch{return false}
+ if(!pose)return false;
+ const p=pose.transform.position,q=pose.transform.orientation;
+ trackedHead.position.set(p.x,p.y,p.z);trackedHead.quaternion.set(q.x,q.y,q.z,q.w);
+ trackedHead.updateMatrixWorld(true);poseReady=true;return true;
+}
+function headCamera(){return renderer.xr.isPresenting&&poseReady?trackedHead:camera}
 function headPosition(out){return headCamera().getWorldPosition(out)}
 function headOffset(out){rig.updateMatrixWorld(true);headPosition(out);return rig.worldToLocal(out)}
 function setFade(v){fadeMat.opacity=v;fadeMesh.visible=v>0}
-function travel(id,point=null){if(transition||(id&&!validDestination(id,collections)))return;transition={id,point,phase:'out',time:0};for(const source of [...heldSources.keys()])endXRInput(source);}
+function travel(id,point=null){if(transition||(id&&!getWorld(id)&&!validDestination(id,collections)))return;transition={id,point,phase:'out',time:0};for(const source of [...heldSources.keys()])endXRInput(source);}
 function tickTravel(dt){if(!transition)return false;let t=transition;t.time+=dt;
  if(t.phase==='out'){setFade(Math.min(1,t.time/.16));if(t.time>=.16){if(t.id){try{load(t.id)}catch(error){console.error('Gallery entry failed',t.id,error);try{load('atrium')}catch(fallback){console.error(fallback)}$('status').textContent='Gallery entry failed: '+error.message;}}else if(t.point)placeHead(t.point.x,t.point.z);t.phase='in';t.time=0}}
  else{setFade(1-Math.min(1,t.time/.24));if(t.time>=.24){transition=null;setFade(0)}}return true;
@@ -332,15 +345,16 @@ function placeHead(x,z){
  rig.updateMatrixWorld(true);
 }
 function resetPose(z=6){
+ spawnZ=z;
  if(renderer.xr.isPresenting){pendingCenter={x:0,z,heading:0,frames:2};return;}
  rig.position.set(0,0,z);rig.rotation.set(0,0,0);yaw=pitch=0;camera.rotation.set(0,0,0);camera.position.set(0,seated?1.25:1.65,0);rig.updateMatrixWorld(true);
 }
 function recenter(){if(transition)return;
- if(renderer.xr.isPresenting){headPosition(centerPosition);let x=centerPosition.x,z=centerPosition.z;if(!clearPoint(x,z)){x=0;z=roomId==='atrium'?10:7}pendingCenter={x,z,heading:0,frames:1};}
+ if(renderer.xr.isPresenting){headPosition(centerPosition);let x=centerPosition.x,z=centerPosition.z;if(!clearPoint(x,z)){x=0;z=spawnZ}pendingCenter={x,z,heading:0,frames:1};}
  else{yaw=pitch=0;camera.rotation.set(0,0,0);camera.position.y=seated?1.25:1.65;}
 }
 function applyCenter(){
- if(!pendingCenter||!renderer.xr.isPresenting)return;
+ if(!pendingCenter||!renderer.xr.isPresenting||!poseReady)return;
  if(pendingCenter.frames-->0)return;
  const p=pendingCenter;pendingCenter=null;
  headOffset(headLocal);headCamera().getWorldDirection(headForward);
@@ -494,19 +508,22 @@ $('sound').onclick=toggleSound;
 addEventListener('keydown',e=>{if(e.key.toLowerCase()==='m'&&!e.repeat)toggleSound();else if(!e.repeat&&worldAudio.enabled)worldAudio.unlock()});
 renderer.domElement.addEventListener('pointerdown',()=>{if(worldAudio.enabled)worldAudio.unlock()});
 document.addEventListener('visibilitychange',syncAudioVisibility);
-$('vr').onclick=async()=>{try{if(worldAudio.enabled)worldAudio.unlock();if(session){await session.end();return}if(!navigator.xr||!await navigator.xr.isSessionSupported('immersive-vr'))throw Error('Immersive VR unavailable on this device');session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:['bounded-floor']});session.addEventListener('visibilitychange',syncAudioVisibility);session.addEventListener('end',()=>{session=null;syncAudioVisibility();pendingCenter=null;transition=null;setFade(0);governor.reset(2);lastTime=frames=elapsed=0;heldSources.clear();for(const c of controllers)c.userData.heldArt=null;$('vr').textContent='Enter VR';$('hud').style.display='';$('cross').style.display='';resetPose(roomId==='atrium'?10:7)});await renderer.xr.setSession(session);bindXRInput(session);syncAudioVisibility();governor.reset(2);lastTime=frames=elapsed=0;camera.position.set(0,0,0);camera.rotation.set(0,0,0);rig.rotation.set(0,0,0);pendingCenter={x:0,z:roomId==='atrium'?10:7,heading:0,frames:3};$('vr').textContent='Exit VR';$('hud').style.display='none';$('cross').style.display='none'}catch(e){$('status').textContent=e.message;session=null}};
+$('vr').onclick=async()=>{try{if(worldAudio.enabled)worldAudio.unlock();if(session){await session.end();return}if(!navigator.xr||!await navigator.xr.isSessionSupported('immersive-vr'))throw Error('Immersive VR unavailable on this device');session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:['bounded-floor']});session.addEventListener('visibilitychange',syncAudioVisibility);session.addEventListener('end',()=>{session=null;syncAudioVisibility();pendingCenter=null;transition=null;setFade(0);governor.reset(2);lastTime=frames=elapsed=0;heldSources.clear();for(const c of controllers)c.userData.heldArt=null;$('vr').textContent='Enter VR';$('hud').style.display='';$('cross').style.display='';poseReady=false;resetPose(spawnZ)});await renderer.xr.setSession(session);bindXRInput(session);syncAudioVisibility();governor.reset(2);lastTime=frames=elapsed=0;camera.position.set(0,0,0);camera.rotation.set(0,0,0);rig.rotation.set(0,0,0);poseReady=false;pendingCenter={x:0,z:spawnZ,heading:0,frames:1};$('vr').textContent='Exit VR';$('hud').style.display='none';$('cross').style.display='none'}catch(e){$('status').textContent=e.message;session=null}};
 $('home').onclick=()=>travel('atrium');$('center').onclick=recenter;$('seat').onclick=toggleSeat;$('pace').onchange=e=>speed=Number(e.target.value);$('turn').onchange=e=>turnDegrees=Number(e.target.value);let rec=null,chunks=[];$('record').onclick=()=>{try{if(rec?.state==='recording'){rec.stop();return}let stream=renderer.domElement.captureStream(30);rec=new MediaRecorder(stream);chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{let url=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType}));let a=document.createElement('a');a.href=url;a.download='astral-trash-museum-visit.'+(rec.mimeType.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);stream.getTracks().forEach(t=>t.stop());$('record').textContent='Record'};rec.start();$('record').textContent='Stop recording'}catch(e){$('status').textContent=e.message}};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 let snap=false,homeHeld=false,centerHeld=false,seatHeld=false,soundHeld=false,frames=0,elapsed=0,lastTime=0,fps=72;
 function move(dt){
  let x=0,z=0,turn=0,home=false,center=false,seat=false,sound=false;
  if(renderer.xr.isPresenting){
+  let left=false,right=false,rightY=0;
   for(const source of session?.inputSources||[]){
-   const g=source.gamepad;if(!g)continue;
-   const a=g.axes,ax=a.length>=4?a[2]:a[0]||0,ay=a.length>=4?a[3]:a[1]||0;
-   if(source.handedness==='left'){x=ax;z=ay;home=!!g.buttons[5]?.pressed;sound=!!g.buttons[4]?.pressed}
-   else if(source.handedness==='right'){turn=ax;center=!!g.buttons[5]?.pressed;seat=!!g.buttons[4]?.pressed}
+   const g=source.gamepad;if(!g||source.targetRayMode!=='tracked-pointer')continue;
+   const [ax,ay]=stickAxes(g.axes);
+   if(source.handedness==='left'){left=true;x=ax;z=ay;home=!!g.buttons[5]?.pressed;sound=!!g.buttons[4]?.pressed}
+   else if(source.handedness==='right'){right=true;turn=ax;rightY=ay;center=!!g.buttons[5]?.pressed;seat=!!g.buttons[4]?.pressed}
   }
+  // If only the right controller is available, its vertical axis still walks.
+  if(!left&&right)z=rightY;
   if(home&&!homeHeld&&!transition)travel('atrium');
   if(center&&!centerHeld&&!transition)recenter();
   if(seat&&!seatHeld&&!transition)toggleSeat();
@@ -526,16 +543,16 @@ function move(dt){
   }
   if(Math.abs(turn)<.3)snap=false;
  }
- let mag=Math.hypot(x,z);if(mag<.18)return;
- if(mag>1){x/=mag;z/=mag;mag=1;}
- let head=headCamera();head.getWorldDirection(direction);direction.y=0;if(direction.lengthSq()<.001)return;direction.normalize();
+ [x,z]=walkingVector(x,z);if(!x&&!z)return;
+ let head=headCamera();head.getWorldDirection(direction);direction.y=0;
+ // Looking straight down at an artwork or floor must not disable walking.
+ if(direction.lengthSq()<.001)direction.set(-Math.sin(rig.rotation.y),0,-Math.cos(rig.rotation.y));
+ direction.normalize();
  const dx=(direction.x*-z-direction.z*x)*dt*speed,dz=(direction.z*-z+direction.x*x)*dt*speed;
  headPosition(centerPosition);let nx=centerPosition.x,nz=centerPosition.z;
  const doorway=approachDoor(doors,nx,nz,dx,dz);if(doorway){travel(doorway.id);return;}
- // Slide along obstacles rather than stick to corners. A user who physically
- // steps inside an obstacle can always move/teleport back out.
- if(clearPoint(nx+dx,nz)||(!clearPoint(nx,nz)&&Math.abs(nx+dx)<=bounds.x&&Math.abs(nz)<=bounds.z))nx+=dx;
- if(clearPoint(nx,nz+dz)||(!clearPoint(nx,nz)&&Math.abs(nx)<=bounds.x&&Math.abs(nz+dz)<=bounds.z))nz+=dz;
+ // Sliding collision plus monotonic escape from physical tracking overlap.
+ [nx,nz]=safeStep(nx,nz,dx,dz,bounds,obstacles);
  rig.position.x+=nx-centerPosition.x;rig.position.z+=nz-centerPosition.z;rig.updateMatrixWorld(true);
 }
 function renderMuseum(){
@@ -566,7 +583,7 @@ function updateWorldSound(dt){if(!holodeck||!worldAudio.enabled)return;const hea
 load('atrium');
 renderer.setAnimationLoop((ms,frame)=>{
  const dt=Math.min(clock.getDelta(),.05);
- tickTravel(dt);applyCenter();move(dt);scene.updateMatrixWorld(true);updateBeams();updateHeldArt(frame);updateExhibits(ms,headCamera());holodeck?.update(dt,governor.level);updateWorldSound(dt);
+ if(updateTracking(frame)){tickTravel(dt);applyCenter();move(dt);scene.updateMatrixWorld(true);updateBeams();updateHeldArt(frame);updateExhibits(ms,headCamera());holodeck?.update(dt,governor.level);updateWorldSound(dt);}
  renderMuseum();
  if(lastTime){const delta=ms-lastTime;if(delta>0&&delta<250){elapsed+=delta;frames++}else{elapsed=frames=0}}
  lastTime=ms;
