@@ -20,7 +20,7 @@ vec3 pigment(float x){
 }
 void main(){
  vec3 p=vAstralWorld;
- float a=atan(p.z,p.x);
+ float a=length(p.xz)>.0001?atan(p.z,p.x):0.;
  float y=clamp(p.y/14.,0.,1.);
  float ceiling=step(.65,abs(normalize(vAstralNormal).y));
  float t=uTime*.12;
