@@ -2,9 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Merry Museum of Art</title>
 <style>*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#f3f3f3;color:#222;font:14px system-ui}canvas{display:block;touch-action:none}#hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:16px}header,footer{align-self:flex-start;background:#fffffff0;border:1px solid #333;padding:12px;max-width:min(95vw,440px);pointer-events:auto}h1{font:600 16px Georgia;margin:0 0 5px;letter-spacing:.14em}button{font:inherit;background:white;border:1px solid #333;color:#222;padding:9px 12px;margin:4px 2px;cursor:pointer}#status{font-size:12px;color:#444}#touch{display:none;position:fixed;bottom:25px;right:12px;pointer-events:auto;touch-action:none}#touch button{width:44px;height:44px;margin:2px}#cross{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;color:#555;font-size:20px} @media(pointer:coarse){#touch{display:block}footer{max-width:55vw;font-size:11px}} </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}</script></head>
-<body><div id="hud"><header><h1>MERRY MUSEUM OF ART</h1><div id="room">Grand Atrium</div><div id="status">Initializing…</div><button id="vr">Enter VR</button><button id="home">Atrium</button><button id="center">Recenter</button><button id="seat">Seated: off</button><label> Pace <select id="pace"><option value="1.2">Slow</option><option value="2.0" selected>Normal</option><option value="3.0">Fast</option></select></label><label> Turn <select id="turn"><option value="15">15°</option><option value="30" selected>30°</option><option value="45">45°</option></select></label><button id="record">Record</button></header><footer>WASD / arrows · drag to look or touch interactive art · R resets artwork · click doors. VR: left stick move, right stick snap turn, trigger select / teleport, grip reset art, Y atrium, B recenter, A seated mode.</footer></div><div id="cross">+</div><div id="touch"><div style="text-align:center"><button data-key="w">↑</button></div><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div>
+<body><div id="hud"><header><h1>MERRY MUSEUM OF ART</h1><div id="room">Grand Atrium</div><div id="status">Initializing…</div><button id="vr">Enter VR</button><button id="home">Atrium</button><button id="center">Recenter</button><button id="seat">Seated: off</button><label> Pace <select id="pace"><option value="1.2">Slow</option><option value="2.0" selected>Normal</option><option value="3.0">Fast</option></select></label><label> Turn <select id="turn"><option value="15">15°</option><option value="30" selected>30°</option><option value="45">45°</option></select></label><button id="record">Record</button></header><footer>WASD / arrows · drag to look or touch interactive art · R resets artwork · click doors. VR: left stick move, right stick snap turn, trigger select / teleport (or walk into a doorway), grip reset art, Y atrium, B recenter, A seated mode.</footer></div><div id="cross">+</div><div id="touch"><div style="text-align:center"><button data-key="w">↑</button></div><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div>
 <script type="module">
 import * as T from 'three';
+import {approachDoor,validDestination} from './navigation.js';
 import {COLLECTIONS as collections,getPage} from './catalog.js';
 import {ShaderPipeline,createArtworkEngine} from './shader-engine.js';
 import {createGovernor,LEVELS} from './quality.js';
@@ -26,9 +27,9 @@ function headCamera(){return camera}
 function headPosition(out){return headCamera().getWorldPosition(out)}
 function headOffset(out){rig.updateMatrixWorld(true);headPosition(out);return rig.worldToLocal(out)}
 function setFade(v){fadeMat.opacity=v;fadeMesh.visible=v>0}
-function travel(id,point=null){if(transition)return;transition={id,point,phase:'out',time:0};}
+function travel(id,point=null){if(transition||(id&&!validDestination(id,collections)))return;transition={id,point,phase:'out',time:0};heldSources.clear();}
 function tickTravel(dt){if(!transition)return false;let t=transition;t.time+=dt;
- if(t.phase==='out'){setFade(Math.min(1,t.time/.16));if(t.time>=.16){if(t.id)load(t.id);else if(t.point)placeHead(t.point.x,t.point.z);t.phase='in';t.time=0}}
+ if(t.phase==='out'){setFade(Math.min(1,t.time/.16));if(t.time>=.16){if(t.id){try{load(t.id)}catch(error){console.error('Gallery entry failed',t.id,error);try{load('atrium')}catch(fallback){console.error(fallback)}$('status').textContent='Gallery entry failed: '+error.message;}}else if(t.point)placeHead(t.point.x,t.point.z);t.phase='in';t.time=0}}
  else{setFade(1-Math.min(1,t.time/.24));if(t.time>=.24){transition=null;setFade(0)}}return true;
 }
 const gray=(n)=>new T.MeshBasicMaterial({color:n});
@@ -40,15 +41,16 @@ const paperTex=paper(),white=new T.MeshBasicMaterial({color:0xffffff,map:paperTe
 const graphite=new T.LineBasicMaterial({color:0x414141,transparent:true,opacity:.48});
 const ghostInk=new T.LineBasicMaterial({color:0x888888,transparent:true,opacity:.17});
 const shaderPipeline=new ShaderPipeline(renderer),governor=createGovernor(2);
-const shared=new Set([ink,dark,pale,white,edgeMat,guideMat,paperTex,graphite,ghostInk,shaderPipeline.display]);
-let room,roomId='atrium',targets=[],exhibits=[],obstacles=[],floor,active=null,bounds={x:10,z:12},yaw=0,pitch=0;
+const doorHitMat=new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,colorWrite:false});
+const shared=new Set([ink,dark,pale,white,edgeMat,guideMat,paperTex,graphite,ghostInk,doorHitMat,shaderPipeline.display]);
+let room,roomId='atrium',targets=[],exhibits=[],obstacles=[],doors=[],floor,active=null,bounds={x:10,z:12},yaw=0,pitch=0;
 const clock=new T.Clock(), ray=new T.Raycaster(), worldPos=new T.Vector3(), direction=new T.Vector3();
 const mediaLoader=new T.TextureLoader();let focused=null;const artVector=new T.Vector3();
 function lineSegments(points,mat=guideMat){let g=new T.BufferGeometry().setFromPoints(points.map(p=>new T.Vector3(...p)));let l=new T.LineSegments(g,mat);room.add(l);return l}
 function solid(w,h,d,x,y,z,mat=white,outline=true){let g=new T.BoxGeometry(w,h,d),m=new T.Mesh(g,mat);m.position.set(x,y,z);room.add(m);if(outline)m.add(new T.LineSegments(new T.EdgesGeometry(g),edgeMat));return m}
 function textPlane(label,w,h,x,y,z,rot=0,small=false){let c=document.createElement('canvas');c.width=1024;c.height=256;let a=c.getContext('2d');a.fillStyle='#f6f6f6';a.fillRect(0,0,c.width,c.height);a.fillStyle='#222';a.textAlign='center';a.textBaseline='middle';a.font=(small?'42':'58')+'px Georgia';a.fillText(label,512,128,980);let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;let m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}));m.position.set(x,y,z);m.rotation.y=rot;room.add(m);return m}
 function column(x,z,height=7){solid(1.15,.28,1.15,x,.14,z);solid(.92,.24,.92,x,.4,z);let g=new T.CylinderGeometry(.34,.42,height-.9,12),m=new T.Mesh(g,white);m.position.set(x,height/2,z);room.add(m);m.userData={type:'blocked'};targets.push(m);m.add(new T.LineSegments(new T.EdgesGeometry(g,15),edgeMat));solid(.9,.3,.9,x,height-.35,z);solid(1.2,.26,1.2,x,height-.09,z);let pts=[];for(let i=0;i<12;i++){let a=i*Math.PI/6;pts.push([x+Math.cos(a)*.42,.55,z+Math.sin(a)*.42],[x+Math.cos(a)*.34,height-.5,z+Math.sin(a)*.34])}lineSegments(pts,graphite);let rings=[];for(let [y,r] of [[.29,.59],[.53,.46],[height-.49,.45],[height-.19,.59]])for(let i=0;i<24;i++){let a=i*Math.PI/12,b=(i+1)*Math.PI/12;rings.push([x+r*Math.cos(a),y,z+r*Math.sin(a)],[x+r*Math.cos(b),y,z+r*Math.sin(b)])}lineSegments(rings,guideMat)}
-function door(id,title,x,z,rot){let group=new T.Group();group.position.set(x,0,z);group.rotation.y=rot;room.add(group);let slab=new T.Mesh(new T.BoxGeometry(2.65,3.65,.13),gray(0xd8d8d8));slab.position.y=1.825;group.add(slab);slab.add(new T.LineSegments(new T.EdgesGeometry(slab.geometry),edgeMat));slab.userData={type:'door',id};targets.push(slab);for(let s of [-1,1]){let b=new T.Mesh(new T.BoxGeometry(.17,4,.35),white);b.position.set(s*1.42,2,0);group.add(b);b.add(new T.LineSegments(new T.EdgesGeometry(b.geometry),edgeMat))}let top=new T.Mesh(new T.BoxGeometry(3.12,.25,.38),white);top.position.y=3.95;group.add(top);let sign=textPlane(title,3.3,.6,x,4.48,z,rot);sign.position.add(new T.Vector3(0,0,.23).applyAxisAngle(new T.Vector3(0,1,0),rot));sign.userData={type:'door',id};targets.push(sign);graphiteDoor(group);}
+function door(id,title,x,z,rot){let group=new T.Group();group.position.set(x,0,z);group.rotation.y=rot;room.add(group);let slab=new T.Mesh(new T.BoxGeometry(2.65,3.65,.13),gray(0xd8d8d8));slab.position.y=1.825;group.add(slab);slab.add(new T.LineSegments(new T.EdgesGeometry(slab.geometry),edgeMat));slab.userData={type:'door',id};targets.push(slab);for(let s of [-1,1]){let b=new T.Mesh(new T.BoxGeometry(.17,4,.35),white);b.position.set(s*1.42,2,0);group.add(b);b.add(new T.LineSegments(new T.EdgesGeometry(b.geometry),edgeMat))}let top=new T.Mesh(new T.BoxGeometry(3.12,.25,.38),white);top.position.y=3.95;group.add(top);let sign=textPlane(title,3.3,.6,x,4.48,z,rot);sign.position.add(new T.Vector3(0,0,.23).applyAxisAngle(new T.Vector3(0,1,0),rot));sign.userData={type:'door',id};targets.push(sign);graphiteDoor(group);const hitbox=new T.Mesh(new T.BoxGeometry(3.35,4.75,.22),doorHitMat);hitbox.position.set(0,2.37,.21);hitbox.userData={type:'door',id};group.add(hitbox);targets.push(hitbox);doors.push({id,x,z,nx:Math.sin(rot),nz:Math.cos(rot)});textPlane('TRIGGER  /  WALK IN',2.2,.32,x+Math.sin(rot)*.16,2.05,z+Math.cos(rot)*.16,rot,true);}
 function shell(w,d,h){bounds={x:w/2-.65,z:d/2-.65};floor=solid(w,.18,d,0,-.1,0,white,false);floor.userData={type:'floor'};targets.push(floor);solid(w,h,.35,0,h/2,-d/2);solid(w,h,.35,0,h/2,d/2);solid(.35,h,d,-w/2,h/2,0);solid(.35,h,d,w/2,h/2,0);solid(w,.25,d,0,h+.12,0,white,false);let p=[];for(let x=-w/2;x<=w/2;x+=2)p.push([x,.003,-d/2],[x,.003,d/2]);for(let z=-d/2;z<=d/2;z+=2)p.push([-w/2,.003,z],[w/2,.003,z]);lineSegments(p);for(let y of [.17,.35,h-.45,h-.65]){lineSegments([[-w/2+.2,y,-d/2+.2],[w/2-.2,y,-d/2+.2],[w/2-.2,y,-d/2+.2],[w/2-.2,y,d/2-.2],[w/2-.2,y,d/2-.2],[-w/2+.2,y,d/2-.2],[-w/2+.2,y,d/2-.2],[-w/2+.2,y,-d/2+.2]],edgeMat)}}
 function ceiling(w,d,h){let p=[];for(let k=-d;k<d;k+=1.7){let a=Math.max(-w/2, -d/2-k),b=Math.min(w/2,d/2-k);if(a<b)p.push([a,h-.1,a+k],[b,h-.1,b+k]);a=Math.max(-w/2,k-d/2);b=Math.min(w/2,k+d/2);if(a<b)p.push([a,h-.12,k-a],[b,h-.12,k-b])}lineSegments(p,edgeMat)}
 // Architectural ornament is built in world space, not screen-space postprocessing.
@@ -186,7 +188,7 @@ function unload(){
  function dispose(x){if(!x||shared.has(x)||done.has(x))return;done.add(x);if(x.map)dispose(x.map);x.dispose?.()}
  for(const e of exhibits){e.closed=true;releaseVideo(e);e.engineInstance?.dispose();if(e.previewTarget){e.still.map=null;e.previewTarget.dispose();}dispose(e.still);dispose(e.tex)}
  room.traverse(o=>{dispose(o.geometry);if(Array.isArray(o.material))o.material.forEach(dispose);else dispose(o.material)});
- targets=[];exhibits=[];obstacles=[];active=null;focused=null;renderer.renderLists.dispose()
+ targets=[];exhibits=[];obstacles=[];doors=[];active=null;focused=null;renderer.renderLists.dispose()
 }
 function ensureEngine(e){
  if(!e||e.closed||e.shaderFailed||e.type!=='shader')return false;
@@ -283,17 +285,17 @@ function load(id){unload();roomId=id;room=new T.Group();scene.add(room);if(id===
  if(page.page>0)door(collection+'@'+(page.page-1),'Previous Gallery',-5,11.2,Math.PI);
  if(page.page+1<page.total)door(collection+'@'+(page.page+1),'Next Gallery',5,11.2,Math.PI);
  const slots=[{x:-7.7,z:-5,rot:Math.PI/2},{x:-7.7,z:3,rot:Math.PI/2},{x:7.7,z:-5,rot:-Math.PI/2},{x:7.7,z:3,rot:-Math.PI/2},{x:0,z:-11.2,rot:0}];
- page.items.forEach((e,i)=>artwork({...e,...slots[i]}));
+ page.items.forEach((e,i)=>{try{artwork({...e,...slots[i]})}catch(error){console.warn('Exhibit unavailable',e.id,error);const slot=slots[i];textPlane('Artwork unavailable',2.5,.5,slot.x,2.4,slot.z,slot.rot,true)}});
  if(!page.items.length)textPlane('Exhibition in preparation',6,.7,0,2.4,-11.2);
  $('room').textContent=label+(page.total>1?' · '+(page.page+1)+'/'+page.total:'');resetPose(7)
 }}
 
-function hit(origin,dir){ray.set(origin,dir);ray.far=28;return ray.intersectObjects(targets,false)[0]}
+function hit(origin,dir){ray.set(origin,dir);ray.far=40;return ray.intersectObjects(targets,false)[0]}
 function action(h){if(!h||transition||pendingCenter)return;let data=h.object.userData;if(data.type==='door'){travel(data.id);return}if(data.type==='floor'){let x=T.MathUtils.clamp(h.point.x,-bounds.x,bounds.x),z=T.MathUtils.clamp(h.point.z,-bounds.z,bounds.z);if(clearPoint(x,z))travel(null,{x,z});return}if(data.type==='art'){let e=data.exhibit;if(!e.interactive)return;exhibitInput(e,'start',h.uv);exhibitInput(e,'end',h.uv)}}
 let keys=new Set();addEventListener('keydown',e=>{keys.add(e.key.toLowerCase());if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault()});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
 document.querySelectorAll('[data-key]').forEach(b=>{b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)};b.onpointerup=b.onpointercancel=()=>keys.delete(b.dataset.key)});
 function pointerHit(e){
- ray.far=28;ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera);
+ scene.updateMatrixWorld(true);ray.far=40;ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera);
  return ray.intersectObjects(targets,false)[0];
 }
 let drag=null;
@@ -324,22 +326,40 @@ const controllers=[];
 for(let i=0;i<2;i++){
  const c=renderer.xr.getController(i);rig.add(c);
  const beam=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3(0,0,-28)]),new T.LineBasicMaterial({color:0x555555,transparent:true,opacity:.65}));c.add(beam);c.userData.beam=beam;
- c.addEventListener('selectstart',()=>{
-  if(transition||pendingCenter)return;
-  const h=controllerHit(c),e=h?.object.userData.exhibit;
-  if(e?.interactive&&exhibitInput(e,'start',h.uv))c.userData.heldArt=e;
-  else if(h?.object.userData.type!=='art')action(h);
- });
- const end=()=>{if(c.userData.heldArt)exhibitInput(c.userData.heldArt,'end');c.userData.heldArt=null};
- c.addEventListener('selectend',end);c.addEventListener('disconnected',end);
+ c.addEventListener('connected',e=>{c.userData.source=e.data});
+ c.addEventListener('disconnected',()=>{const source=c.userData.source;if(source)endXRInput(source);c.userData.source=null;});
  c.addEventListener('squeezestart',()=>{const e=controllerHit(c)?.object.userData.exhibit;resetArtwork(e?.interactive?e:active)});
  controllers.push(c);
 }
-function updateHeldArt(){
- if(!renderer.xr.isPresenting||transition)return;
- for(const c of controllers){const e=c.userData.heldArt;if(!e||e.closed)continue;const h=controllerHit(c);if(h?.object.userData.exhibit===e)exhibitInput(e,'move',h.uv)}
+// Read the current XR input event pose directly, not the previous frame's ray.
+const heldSources=new Map(), startedSources=new WeakSet();
+const xrOrigin=new T.Vector3(),xrDirection=new T.Vector3(),xrMatrix=new T.Matrix4();
+function xrHit(source,frame){
+ const ref=renderer.xr.getReferenceSpace();
+ if(frame&&ref&&source?.targetRaySpace){try{
+  const pose=frame.getPose(source.targetRaySpace,ref);
+  if(pose){rig.updateMatrixWorld(true);xrMatrix.fromArray(pose.transform.matrix).premultiply(rig.matrixWorld);xrOrigin.setFromMatrixPosition(xrMatrix);xrDirection.set(0,0,-1).transformDirection(xrMatrix);scene.updateMatrixWorld(true);return hit(xrOrigin,xrDirection)}
+ }catch(error){console.warn('XR ray pose unavailable',error)}}
+ const c=controllers.find(c=>c.userData.source===source);return c?controllerHit(c):null;
 }
-let session=null;$('vr').onclick=async()=>{try{if(session){await session.end();return}if(!navigator.xr||!await navigator.xr.isSessionSupported('immersive-vr'))throw Error('Immersive VR unavailable on this device');session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:['bounded-floor']});session.addEventListener('end',()=>{session=null;pendingCenter=null;transition=null;setFade(0);governor.reset(2);lastTime=frames=elapsed=0;for(const c of controllers)c.userData.heldArt=null;$('vr').textContent='Enter VR';$('hud').style.display='';$('cross').style.display='';resetPose(roomId==='atrium'?10:7)});await renderer.xr.setSession(session);governor.reset(2);lastTime=frames=elapsed=0;camera.position.set(0,0,0);camera.rotation.set(0,0,0);rig.rotation.set(0,0,0);pendingCenter={x:0,z:roomId==='atrium'?10:7,heading:0,frames:3};$('vr').textContent='Exit VR';$('hud').style.display='none';$('cross').style.display='none'}catch(e){$('status').textContent=e.message;session=null}};
+function beginXRInput(event){
+ if(transition||pendingCenter)return;
+ const h=xrHit(event.inputSource,event.frame),e=h?.object.userData.exhibit;
+ if(e?.interactive&&exhibitInput(e,'start',h.uv))heldSources.set(event.inputSource,e);
+ else if(h?.object.userData.type!=='art')action(h);
+}
+function endXRInput(source){const e=heldSources.get(source);if(e)exhibitInput(e,'end');heldSources.delete(source)}
+function bindXRInput(s){
+ s.addEventListener('selectstart',e=>{startedSources.add(e.inputSource);beginXRInput(e)});
+ s.addEventListener('select',e=>{if(startedSources.has(e.inputSource)){startedSources.delete(e.inputSource);return}beginXRInput(e);endXRInput(e.inputSource)});
+ s.addEventListener('selectend',e=>endXRInput(e.inputSource));
+ s.addEventListener('inputsourceschange',e=>{for(const source of e.removed){endXRInput(source);startedSources.delete(source)}});
+}
+function updateHeldArt(frame){
+ if(!renderer.xr.isPresenting||transition)return;
+ for(const [source,e] of heldSources){if(e.closed){heldSources.delete(source);continue}const h=xrHit(source,frame);if(h?.object.userData.exhibit===e)exhibitInput(e,'move',h.uv)}
+}
+let session=null;$('vr').onclick=async()=>{try{if(session){await session.end();return}if(!navigator.xr||!await navigator.xr.isSessionSupported('immersive-vr'))throw Error('Immersive VR unavailable on this device');session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:['bounded-floor']});session.addEventListener('end',()=>{session=null;pendingCenter=null;transition=null;setFade(0);governor.reset(2);lastTime=frames=elapsed=0;heldSources.clear();for(const c of controllers)c.userData.heldArt=null;$('vr').textContent='Enter VR';$('hud').style.display='';$('cross').style.display='';resetPose(roomId==='atrium'?10:7)});await renderer.xr.setSession(session);bindXRInput(session);governor.reset(2);lastTime=frames=elapsed=0;camera.position.set(0,0,0);camera.rotation.set(0,0,0);rig.rotation.set(0,0,0);pendingCenter={x:0,z:roomId==='atrium'?10:7,heading:0,frames:3};$('vr').textContent='Exit VR';$('hud').style.display='none';$('cross').style.display='none'}catch(e){$('status').textContent=e.message;session=null}};
 $('home').onclick=()=>travel('atrium');$('center').onclick=recenter;$('seat').onclick=toggleSeat;$('pace').onchange=e=>speed=Number(e.target.value);$('turn').onchange=e=>turnDegrees=Number(e.target.value);let rec=null,chunks=[];$('record').onclick=()=>{try{if(rec?.state==='recording'){rec.stop();return}let stream=renderer.domElement.captureStream(30);rec=new MediaRecorder(stream);chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{let url=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType}));let a=document.createElement('a');a.href=url;a.download='museum-visit.'+(rec.mimeType.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);stream.getTracks().forEach(t=>t.stop());$('record').textContent='Record'};rec.start();$('record').textContent='Stop recording'}catch(e){$('status').textContent=e.message}};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 let snap=false,homeHeld=false,centerHeld=false,seatHeld=false,frames=0,elapsed=0,lastTime=0,fps=72;
@@ -375,6 +395,7 @@ function move(dt){
  let head=headCamera();head.getWorldDirection(direction);direction.y=0;if(direction.lengthSq()<.001)return;direction.normalize();
  const dx=(direction.x*-z-direction.z*x)*dt*speed,dz=(direction.z*-z+direction.x*x)*dt*speed;
  headPosition(centerPosition);let nx=centerPosition.x,nz=centerPosition.z;
+ const doorway=approachDoor(doors,nx,nz,dx,dz);if(doorway){travel(doorway.id);return;}
  // Slide along obstacles rather than stick to corners. A user who physically
  // steps inside an obstacle can always move/teleport back out.
  if(clearPoint(nx+dx,nz)||(!clearPoint(nx,nz)&&Math.abs(nx+dx)<=bounds.x&&Math.abs(nz)<=bounds.z))nx+=dx;
@@ -386,9 +407,9 @@ function updateBeams(){
  for(const c of controllers){if(!c.visible)continue;c.getWorldPosition(worldPos);direction.set(0,0,-1).transformDirection(c.matrixWorld);const h=hit(worldPos,direction);const beam=c.userData.beam;beam.scale.z=(h?Math.min(28,h.distance):28)/28;beam.material.color.setHex(h&&h.object.userData.type!=='blocked'&&!(h.object.userData.type==='art'&&!h.object.userData.exhibit.interactive)?0x333333:0x999999);}
 }
 load('atrium');
-renderer.setAnimationLoop(ms=>{
+renderer.setAnimationLoop((ms,frame)=>{
  const dt=Math.min(clock.getDelta(),.05);
- tickTravel(dt);applyCenter();move(dt);scene.updateMatrixWorld(true);updateBeams();updateHeldArt();updateExhibits(ms,headCamera());
+ tickTravel(dt);applyCenter();move(dt);scene.updateMatrixWorld(true);updateBeams();updateHeldArt(frame);updateExhibits(ms,headCamera());
  renderer.render(scene,camera);
  if(lastTime){const delta=ms-lastTime;if(delta>0&&delta<250){elapsed+=delta;frames++}else{elapsed=frames=0}}
  lastTime=ms;
