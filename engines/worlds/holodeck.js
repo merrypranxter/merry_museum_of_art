@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {createAtmosphere} from './atmosphere.js';
 
 // Original museum environments. A fixed walkable floor and static horizon
 // surround the visitor; only the art moves, never the camera or floor.
@@ -21,7 +22,7 @@ function solid(group,geometry,color,x,y,z){
 }
 export function buildWorld(group,id){
  const layout=worldLayout(id);if(!layout)throw Error('Unknown installation '+id);
- const w=layout.world,p=w.palette,animated=[];
+ const w=layout.world,p=w.palette,animated=[],surfaces=[];
  const floor=solid(group,new T.BoxGeometry(24,.2,24),0x24243a,0,-.1,0);
  // Quiet floor marks, useful orientation reference in every environment.
  const grid=[];for(let x=-12;x<=12;x+=2)grid.push(x,.012,-12,x,.012,12,-12,.012,x,12,.012,x);
@@ -34,9 +35,10 @@ export function buildWorld(group,id){
  // Peripheral architecture blocks travel visually without putting furniture
  // inside the clear movement volume. Four dark walls are static.
  for(let i=0;i<4;i++){const a=i*Math.PI/2;
-  const wall=solid(group,new T.BoxGeometry(24,14,.25),w.background,Math.sin(a)*12,7,Math.cos(a)*12);wall.rotation.y=a;
+  const wall=solid(group,new T.BoxGeometry(24,14,.25),w.background,Math.sin(a)*12,7,Math.cos(a)*12);wall.rotation.y=a;surfaces.push(wall);
  }
- const ceiling=solid(group,new T.BoxGeometry(24,.15,24),w.background,0,14,0);
+ const ceiling=solid(group,new T.BoxGeometry(24,.15,24),w.background,0,14,0);surfaces.push(ceiling);
+ const atmosphere=createAtmosphere(w,surfaces);
  if(w.mode===0){
   // Suspended interlaced harmonics, with a stable radial structure.
   for(let k=0;k<4;k++){
@@ -80,7 +82,8 @@ export function buildWorld(group,id){
   lines(group,halos,p[2],.45);
  }
  let time=0;
- return {floor,layout,background:w.background,update(dt,level){
+ return {floor,layout,background:w.background,atmosphere,update(dt,level){
+  atmosphere.update(dt,level);
   if(!level)return;time+=Math.max(0,Math.min(.05,dt));
   for(const a of animated){if(a.axis==='bob')a.object.position.y=a.base+.35*Math.sin(time*a.rate);else a.object.rotation.y=time*a.rate;}
  }};
