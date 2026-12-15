@@ -27,7 +27,7 @@ function headCamera(){return camera}
 function headPosition(out){return headCamera().getWorldPosition(out)}
 function headOffset(out){rig.updateMatrixWorld(true);headPosition(out);return rig.worldToLocal(out)}
 function setFade(v){fadeMat.opacity=v;fadeMesh.visible=v>0}
-function travel(id,point=null){if(transition||(id&&!validDestination(id,collections)))return;transition={id,point,phase:'out',time:0};heldSources.clear();}
+function travel(id,point=null){if(transition||(id&&!validDestination(id,collections)))return;transition={id,point,phase:'out',time:0};for(const source of [...heldSources.keys()])endXRInput(source);}
 function tickTravel(dt){if(!transition)return false;let t=transition;t.time+=dt;
  if(t.phase==='out'){setFade(Math.min(1,t.time/.16));if(t.time>=.16){if(t.id){try{load(t.id)}catch(error){console.error('Gallery entry failed',t.id,error);try{load('atrium')}catch(fallback){console.error(fallback)}$('status').textContent='Gallery entry failed: '+error.message;}}else if(t.point)placeHead(t.point.x,t.point.z);t.phase='in';t.time=0}}
  else{setFade(1-Math.min(1,t.time/.24));if(t.time>=.24){transition=null;setFade(0)}}return true;
@@ -330,6 +330,8 @@ function blocker(mesh,x,z,rx,rz){mesh.userData={type:'blocked'};targets.push(mes
 function load(id){unload();roomId=id;room=new T.Group();scene.add(room);if(id==='atrium'){shell(28,28,9);draftArchitecture(28,28,9,true);for(let x of [-9,9])for(let z of [-8,0,8]){column(x,z,8.4);obstacles.push({x,z,rx:.65,rz:.65})}textPlane('MERRY MUSEUM OF ART',10,1.4,0,6,-13.7);for(let i=0;i<collections.length;i++){let [key,label]=collections[i];if(i<4)door(key,label,-13.7,-9+i*6,Math.PI/2);else if(i<8)door(key,label,13.7,-9+(i-4)*6,-Math.PI/2);else door(key,label,-9+(i-8)*6,-13.7,0)}for(let x of [-4,4]){blocker(solid(3,.42,.9,x,.42,7),x,7,1.5,.45);solid(2.6,.4,.65,x,.2,7,pale)}$('room').textContent='Grand Atrium';resetPose(10)}else{
  const [collection,pageStr]=id.split('@');const page=getPage(collection,Number(pageStr)||0);
  shell(16,23,6.5);draftArchitecture(16,23,6.5);
+ // Engaged columns between display bays, tucked into the side walls.
+ for(const x of [-7.65,7.65])for(const z of [-9,-1,7]){column(x,z,5.7);obstacles.push({x,z,rx:.6,rz:.6})}
  let label=collections.find(c=>c[0]===collection)?.[1]||collection;
  textPlane(label.toUpperCase()+(page.total>1?'  ·  '+(page.page+1)+' / '+page.total:''),10,1,0,4.8,-11.2);
  door('atrium','Grand Atrium',0,11.2,Math.PI);
