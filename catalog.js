@@ -39,7 +39,7 @@ const moireRecipes=[
  ['supermoire','SUPERMOIRÉ','pinkViolence',73,1.2,.7,.6,.5]
 ];
 EXHIBITS.push(...moireRecipes.map(([preset,title,paletteKey,seed,density,beat,warp,twist],i)=>({
- id:'itsamoire-'+preset,collection:'moire',title,artist:'Merrypranxter',
+ id:'itsamoire-'+preset,collection:'moire',title,artist:'Astral Trash (Merry)',
  medium:'ITSAMOIRE · Palette-cycling interference',type:'shader',engine:'itsamoire-v1',
  seed,aspect:1.25,frame:['gallery','float','ink','gallery','float'][i],interactive:false,
  sourceRepo:'merrypranxter/itsamoire',sourceBlob:'98903611411c9b5e3daa2a9392a0a789b3820321',
@@ -59,7 +59,7 @@ const opticalWorks=[
  {id:'optical-vortex-b',title:'Phase Defect II',kernel:'vortex',palette:'uv',interactive:true,charges:[2,-1],params:{frequency:2.5,boil:4},nodes:[[-.23,-.1],[.18,.18]]}
 ];
 EXHIBITS.push(...opticalWorks.map((w,i)=>({
- id:w.id,collection:'optical',title:w.title,artist:'Merrypranxter',
+ id:w.id,collection:'optical',title:w.title,artist:'Astral Trash (Merry)',
  medium:'Optical Liar · Mathematical stimulus',type:'shader',engine:'optical-liar-v1',
  aspect:1.25,frame:['gallery','float','ink','gallery'][i],interactive:w.interactive,
  sourceRepo:'merrypranxter/optical_liar',sourceBlob:'b01417190651c74a174be21d78cc050c3affe2e7',
@@ -74,7 +74,7 @@ const linoWorks=[
  {id:'lino-breed',title:'Wallpaper Possession',palette:['#20174a','#e2fe75','#b52fea','#fa6b51','#61d6c3'],params:{motifA:13,motifB:26,uRepeatLayout:19,finish:1,motion:15,density:5,detail:5,blend:.5,grain:.4,warp:.18,uBreedOp:0},interactive:true,seconds:8}
 ];
 EXHIBITS.push(...linoWorks.map((w,i)=>({
- id:w.id,collection:'pattern',title:w.title,artist:'Merrypranxter',
+ id:w.id,collection:'pattern',title:w.title,artist:'Astral Trash (Merry)',
  medium:'Linoleumancy · Procedural ornamental print',type:'shader',engine:'linoleumancy-v1',
  aspect:1.25,frame:['gallery','float','ink','gallery','float'][i],interactive:w.interactive===true,
  sourceRepo:'merrypranxter/linoleumancy',sourceBlob:'36830ea493b470d50dbf53314c860ca509a29c11',
@@ -89,7 +89,7 @@ const candyWorks=[
  {id:'candy-fold',title:'Color Fold',palette:['#130c30','#3959dc','#00d5e7','#fcf06e','#ff477e','#631b81'],scalar:{u_engine:3,u_density:6,u_warp:1,u_breedEngine:10,u_breedEnabled:1,u_breedMode:3,u_breedStrength:.35},post:{uPaletteFreq:1.25,uPalettePhase:.5},seconds:16}
 ];
 EXHIBITS.push(...candyWorks.map((w,i)=>({
- id:w.id,collection:'noise',title:w.title,artist:'Merrypranxter',
+ id:w.id,collection:'noise',title:w.title,artist:'Astral Trash (Merry)',
  medium:'More Noise Candy · Strata Relief / Colorama',type:'shader',engine:'more-noise-candy-v1',
  aspect:1.25,frame:['gallery','float','ink','gallery','float'][i],interactive:w.interactive===true,
  sourceRepo:'merrypranxter/more_noise_candy',sourceBlob:'36f59ca9a52a11a2c4f4044cb008021c03958aac',
@@ -104,7 +104,7 @@ const oracleWorks=[
  {id:'oracle-diffraction',title:'Diffraction Reliquary',lab:'prism',palette:['#ff94d8','#ff487e','#31ddff','#ffe562','#6c48ec'],seed:718,law:'cannibal',hostMix:.3,settings:{prismMode:'diffraction fans',prismAmount:.88,prismDiffraction:1,prismFold:12,prismScale:.95}}
 ];
 EXHIBITS.push(...oracleWorks.map((w,i)=>({
- id:w.id,collection:'prism',title:w.title,artist:'Merrypranxter',
+ id:w.id,collection:'prism',title:w.title,artist:'Astral Trash (Merry)',
  medium:'Phosphor Candy Oracle · Living optical study',type:'shader',engine:'phosphor-oracle-v1',
  aspect:1.25,frame:['gallery','float','ink','gallery','float'][i],interactive:w.interactive===true,
  sourceRepo:'merrypranxter/phosphor_candy_oracle',sourceBlob:w.lab==='prism'?'63b215a07eaea2c2651c2fe8fae4639f4f4139f8':'ccf7f97715ff43d49d19ab8819f3af8d390683d7',
@@ -126,7 +126,7 @@ const archiveWorks=[
  {archiveId:'neon-oracle',collection:'glitch',title:'Neon Trash Oracle',interactive:true,start:0,speed:.5,frame:'float',maxQuality:1}
 ];
 EXHIBITS.push(...archiveWorks.map(w=>({
- id:'archive-'+w.archiveId,collection:w.collection,title:w.title,artist:'Merrypranxter',
+ id:'archive-'+w.archiveId,collection:w.collection,title:w.title,artist:'Astral Trash (Merry)',
  medium:w.staticOnly?'ShaderSlop Designs · Archived shader still':'ShaderSlop Designs · Archived live shader',
  type:'shader',engine:'shaderslop-v1',aspect:w.aspect||1.25,frame:w.frame,interactive:w.interactive===true,
  staticOnly:w.staticOnly===true,maxQuality:w.maxQuality,sourceRepo:'merrypranxter/shaderslop_designs',sourceFile:archive[w.archiveId].file,sourceBlob:archive[w.archiveId].blob,
@@ -137,7 +137,7 @@ EXHIBITS.push(...[
  {feedbackId:'reaction',collection:'experimental',title:'Dynamic Interactive Design',frame:'ink',maxQuality:1},
  {feedbackId:'cathedral',collection:'prism',title:'Chimeric Prism Cathedral',frame:'float',maxQuality:1}
 ].map(w=>({
- id:'archive-feedback-'+w.feedbackId,collection:w.collection,title:w.title,artist:'Merrypranxter',
+ id:'archive-feedback-'+w.feedbackId,collection:w.collection,title:w.title,artist:'Astral Trash (Merry)',
  medium:'ShaderSlop Designs · Living feedback artwork',type:'shader',engine:'shaderslop-feedback-v1',
  aspect:1.25,frame:w.frame,interactive:true,maxQuality:w.maxQuality,sourceRepo:'merrypranxter/shaderslop_designs',
  sourceFile:feedbackSources[w.feedbackId].file,sourceBlob:feedbackSources[w.feedbackId].blob,
@@ -150,7 +150,7 @@ const sculptureWorks=[
  {id:'shape-gyroid',title:'Porous Infinity',shape:{family:'Gyroid shell',seed:1976,complexity:5,detail:28,tube:.16,shape:.4,twist:.3,ripple:.06,warp:.05},palette:['#18153d','#7350ef','#00e4ce','#f7ff80','#ff58b6']}
 ];
 EXHIBITS.push(...sculptureWorks.map(w=>({
- id:w.id,collection:'sculpture',title:w.title,artist:'Merrypranxter',medium:'Shapeshift 3D · Mathematical sculpture',
+ id:w.id,collection:'sculpture',title:w.title,artist:'Astral Trash (Merry)',medium:'Shapeshift 3D · Mathematical sculpture',
  type:'sculpture',engine:'shapeshift-v1',interactive:w.id!=='shape-knot',sourceRepo:'merrypranxter/shapeshift_3D',
  sourceBlob:'4e275f944fd0921cb1ae0a65238f941ed55277bc',recipe:{shape:w.shape,palette:w.palette,skinMode:sculptureWorks.indexOf(w)}
 })));
@@ -160,7 +160,7 @@ EXHIBITS.push({
  src:'art/demo-print.svg',aspect:1.25,frame:'ink',interactive:false,placeholder:true
 });
 // To import a real artwork, add an object here or generate this module.
-// Example loop: {id:'my-loop',collection:'noise',title:'Title',artist:'Merrypranxter',
+// Example loop: {id:'my-loop',collection:'noise',title:'Title',artist:'Astral Trash (Merry)',
 // type:'video',src:'art/my-loop.mp4',poster:'art/my-loop.jpg',aspect:1,frame:'float'}
 // Example still: {id:'my-print',collection:'pattern',title:'Title',type:'image',
 // src:'art/my-print.png',aspect:1.5,frame:'gallery'}
@@ -179,7 +179,7 @@ export function normalizeExhibit(e){
  if(e.engine==='shaderslop-feedback-v1'&&(!e.recipe||!Object.prototype.hasOwnProperty.call(feedbackSources,e.recipe.feedbackId)))return null;
  if(e.type==='sculpture'&&(e.collection!=='sculpture'||e.engine!=='shapeshift-v1'||!e.recipe?.shape||!['Superorganism','Braided knot','Gyroid shell'].includes(e.recipe.shape.family)||!Number.isInteger(e.recipe.shape.detail)||e.recipe.shape.detail<22||e.recipe.shape.detail>32||!Array.isArray(e.recipe.palette)||e.recipe.palette.length<2||!e.recipe.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c))))return null;
  const aspect=Number(e.aspect),seed=Number(e.seed),k=Number(e.kind);
- return {...e,artist:e.artist||'Merrypranxter',medium:e.medium||({image:'Digital print',video:'Animated loop',shader:'Live shader'}[e.type]),
+ return {...e,artist:e.artist||'Astral Trash (Merry)',medium:e.medium||({image:'Digital print',video:'Animated loop',shader:'Live shader'}[e.type]),
  aspect:Number.isFinite(aspect)?Math.min(3,Math.max(.4,aspect)):1.25,
  seed:Number.isFinite(seed)?seed:1,kind:Number.isFinite(k)?Math.min(4,Math.max(0,k)):4,
  frame:['gallery','float','ink'].includes(e.frame)?e.frame:'gallery',
