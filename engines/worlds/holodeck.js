@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {createAtmosphere} from './atmosphere.js';
 import {buildLandscape} from './landscape.js';
+import {buildLife} from './atmospheric-life.js';
 
 // Original museum environments. A fixed walkable floor and static horizon
 // surround the visitor; only the art moves, never the camera or floor.
@@ -83,9 +84,10 @@ export function buildWorld(group,id){
   const halos=[];for(let j=0;j<6;j++)curve(halos,t=>{const a=t*TAU,r=4.6+j*.82;return [r*Math.cos(a),11.9,r*Math.sin(a)]},96);
   lines(group,halos,p[2],.45);
  }
+ const life=buildLife(group,w);
  let time=0;
- return {floor,layout,background:w.background,atmosphere,landscape,update(dt,level){
-  atmosphere.update(dt,level);
+ return {floor,layout,background:w.background,atmosphere,landscape,life,update(dt,level){
+  atmosphere.update(dt,level);life.update(dt,level);
   if(!level)return;time+=Math.max(0,Math.min(.05,dt));
   for(const a of animated){if(a.axis==='bob')a.object.position.y=a.base+.35*Math.sin(time*a.rate);else a.object.rotation.y=time*a.rate;}
  }};
