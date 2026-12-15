@@ -17,7 +17,8 @@ const fadeMesh=new T.Mesh(new T.SphereGeometry(.4,12,8),fadeMat);fadeMesh.render
 let transition=null, pendingCenter=null, seated=false, speed=2, turnDegrees=30;
 const headLocal=new T.Vector3(), headForward=new T.Vector3(), yAxis=new T.Vector3(0,1,0);
 const centerPosition=new T.Vector3();
-function headCamera(){return renderer.xr.isPresenting?renderer.xr.getCamera():camera}
+// Three updates the user camera from the XR viewer pose during render. Its parent is the locomotion rig.
+function headCamera(){return camera}
 function headPosition(out){return headCamera().getWorldPosition(out)}
 function headOffset(out){rig.updateMatrixWorld(true);headPosition(out);return rig.worldToLocal(out)}
 function setFade(v){fadeMat.opacity=v;fadeMesh.visible=v>0}
@@ -41,7 +42,7 @@ const collections=[['prism','Prismatic Collection'],['glitch','Glitch Core'],['f
 function lineSegments(points,mat=guideMat){let g=new T.BufferGeometry().setFromPoints(points.map(p=>new T.Vector3(...p)));let l=new T.LineSegments(g,mat);room.add(l);return l}
 function solid(w,h,d,x,y,z,mat=white,outline=true){let g=new T.BoxGeometry(w,h,d),m=new T.Mesh(g,mat);m.position.set(x,y,z);room.add(m);if(outline)m.add(new T.LineSegments(new T.EdgesGeometry(g),edgeMat));return m}
 function textPlane(label,w,h,x,y,z,rot=0,small=false){let c=document.createElement('canvas');c.width=1024;c.height=256;let a=c.getContext('2d');a.fillStyle='#f6f6f6';a.fillRect(0,0,c.width,c.height);a.fillStyle='#222';a.textAlign='center';a.textBaseline='middle';a.font=(small?'42':'58')+'px Georgia';a.fillText(label,512,128,980);let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;let m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}));m.position.set(x,y,z);m.rotation.y=rot;room.add(m);return m}
-function column(x,z,height=7){solid(1.15,.28,1.15,x,.14,z);solid(.92,.24,.92,x,.4,z);let g=new T.CylinderGeometry(.34,.42,height-.9,12),m=new T.Mesh(g,white);m.position.set(x,height/2,z);room.add(m);m.add(new T.LineSegments(new T.EdgesGeometry(g,15),edgeMat));solid(.9,.3,.9,x,height-.35,z);solid(1.2,.26,1.2,x,height-.09,z);let pts=[];for(let i=0;i<12;i++){let a=i*Math.PI/6;pts.push([x+Math.cos(a)*.42,.55,z+Math.sin(a)*.42],[x+Math.cos(a)*.34,height-.5,z+Math.sin(a)*.34])}lineSegments(pts,graphite);let rings=[];for(let [y,r] of [[.29,.59],[.53,.46],[height-.49,.45],[height-.19,.59]])for(let i=0;i<24;i++){let a=i*Math.PI/12,b=(i+1)*Math.PI/12;rings.push([x+r*Math.cos(a),y,z+r*Math.sin(a)],[x+r*Math.cos(b),y,z+r*Math.sin(b)])}lineSegments(rings,guideMat)}
+function column(x,z,height=7){solid(1.15,.28,1.15,x,.14,z);solid(.92,.24,.92,x,.4,z);let g=new T.CylinderGeometry(.34,.42,height-.9,12),m=new T.Mesh(g,white);m.position.set(x,height/2,z);room.add(m);m.userData={type:'blocked'};targets.push(m);m.add(new T.LineSegments(new T.EdgesGeometry(g,15),edgeMat));solid(.9,.3,.9,x,height-.35,z);solid(1.2,.26,1.2,x,height-.09,z);let pts=[];for(let i=0;i<12;i++){let a=i*Math.PI/6;pts.push([x+Math.cos(a)*.42,.55,z+Math.sin(a)*.42],[x+Math.cos(a)*.34,height-.5,z+Math.sin(a)*.34])}lineSegments(pts,graphite);let rings=[];for(let [y,r] of [[.29,.59],[.53,.46],[height-.49,.45],[height-.19,.59]])for(let i=0;i<24;i++){let a=i*Math.PI/12,b=(i+1)*Math.PI/12;rings.push([x+r*Math.cos(a),y,z+r*Math.sin(a)],[x+r*Math.cos(b),y,z+r*Math.sin(b)])}lineSegments(rings,guideMat)}
 function door(id,title,x,z,rot){let group=new T.Group();group.position.set(x,0,z);group.rotation.y=rot;room.add(group);let slab=new T.Mesh(new T.BoxGeometry(2.65,3.65,.13),gray(0xd8d8d8));slab.position.y=1.825;group.add(slab);slab.add(new T.LineSegments(new T.EdgesGeometry(slab.geometry),edgeMat));slab.userData={type:'door',id};targets.push(slab);for(let s of [-1,1]){let b=new T.Mesh(new T.BoxGeometry(.17,4,.35),white);b.position.set(s*1.42,2,0);group.add(b);b.add(new T.LineSegments(new T.EdgesGeometry(b.geometry),edgeMat))}let top=new T.Mesh(new T.BoxGeometry(3.12,.25,.38),white);top.position.y=3.95;group.add(top);let sign=textPlane(title,3.3,.6,x,4.48,z,rot);sign.position.add(new T.Vector3(0,0,.23).applyAxisAngle(new T.Vector3(0,1,0),rot));sign.userData={type:'door',id};targets.push(sign);graphiteDoor(group);}
 function shell(w,d,h){bounds={x:w/2-.65,z:d/2-.65};floor=solid(w,.18,d,0,-.1,0,white,false);floor.userData={type:'floor'};targets.push(floor);solid(w,h,.35,0,h/2,-d/2);solid(w,h,.35,0,h/2,d/2);solid(.35,h,d,-w/2,h/2,0);solid(.35,h,d,w/2,h/2,0);solid(w,.25,d,0,h+.12,0,white,false);let p=[];for(let x=-w/2;x<=w/2;x+=2)p.push([x,.003,-d/2],[x,.003,d/2]);for(let z=-d/2;z<=d/2;z+=2)p.push([-w/2,.003,z],[w/2,.003,z]);lineSegments(p);for(let y of [.17,.35,h-.45,h-.65]){lineSegments([[-w/2+.2,y,-d/2+.2],[w/2-.2,y,-d/2+.2],[w/2-.2,y,-d/2+.2],[w/2-.2,y,d/2-.2],[w/2-.2,y,d/2-.2],[-w/2+.2,y,d/2-.2],[-w/2+.2,y,d/2-.2],[-w/2+.2,y,-d/2+.2]],edgeMat)}}
 function ceiling(w,d,h){let p=[];for(let k=-d;k<d;k+=1.7){let a=Math.max(-w/2, -d/2-k),b=Math.min(w/2,d/2-k);if(a<b)p.push([a,h-.1,a+k],[b,h-.1,b+k]);a=Math.max(-w/2,k-d/2);b=Math.min(w/2,k+d/2);if(a<b)p.push([a,h-.12,k-a],[b,h-.12,k-b])}lineSegments(p,edgeMat)}
@@ -152,7 +153,7 @@ function resetPose(z=6){
  if(renderer.xr.isPresenting){pendingCenter={x:0,z,heading:0,frames:2};return;}
  rig.position.set(0,0,z);rig.rotation.set(0,0,0);yaw=pitch=0;camera.rotation.set(0,0,0);camera.position.set(0,seated?1.25:1.65,0);rig.updateMatrixWorld(true);
 }
-function recenter(){
+function recenter(){if(transition)return;
  if(renderer.xr.isPresenting){headPosition(centerPosition);let x=centerPosition.x,z=centerPosition.z;if(!clearPoint(x,z)){x=0;z=roomId==='atrium'?10:7}pendingCenter={x,z,heading:0,frames:1};}
  else{yaw=pitch=0;camera.rotation.set(0,0,0);camera.position.y=seated?1.25:1.65;}
 }
@@ -161,12 +162,12 @@ function applyCenter(){
  if(pendingCenter.frames-->0)return;
  const p=pendingCenter;pendingCenter=null;
  headOffset(headLocal);headCamera().getWorldDirection(headForward);
- const current=Math.atan2(-headForward.x,-headForward.z);
+ const current=Math.hypot(headForward.x,headForward.z)>.01?Math.atan2(-headForward.x,-headForward.z):rig.rotation.y;
  rig.rotation.y+=p.heading-current;
  headLocal.applyAxisAngle(yAxis,rig.rotation.y);
  rig.position.set(p.x-headLocal.x,seated?1.60-headLocal.y:0,p.z-headLocal.z);rig.updateMatrixWorld(true);
 }
-function toggleSeat(){
+function toggleSeat(){if(transition||pendingCenter)return;
  seated=!seated;$('seat').textContent='Seated: '+(seated?'on':'off');
  if(renderer.xr.isPresenting){headOffset(headLocal);rig.position.y=seated?1.60-headLocal.y:0;rig.updateMatrixWorld(true);}
  else camera.position.y=seated?1.25:1.65;
@@ -226,5 +227,5 @@ function updateBeams(){
  for(const c of controllers){if(!c.visible)continue;c.getWorldPosition(worldPos);direction.set(0,0,-1).transformDirection(c.matrixWorld);const h=hit(worldPos,direction);const beam=c.userData.beam;beam.scale.z=(h?Math.min(28,h.distance):28)/28;beam.material.color.setHex(h&&h.object.userData.type!=='blocked'&&!(h.object.userData.type==='art'&&!h.object.userData.exhibit.interactive)?0x333333:0x999999);}
 }
 load('atrium');
-renderer.setAnimationLoop(ms=>{let dt=Math.min(clock.getDelta(),.05);tickTravel(dt);applyCenter();move(dt);updateBeams();let head=renderer.xr.isPresenting?renderer.xr.getCamera():camera;head.getWorldPosition(worldPos);head.getWorldDirection(direction);let nearest=null,best=Infinity;for(let e of exhibits){let p=e.group.position.clone().sub(worldPos),d=p.length();if(d<7&&p.normalize().dot(direction)>.15&&d<best){best=d;nearest=e}}for(let e of exhibits){let show=e===nearest&&budget>0;e.mesh.material=show?e.live:e.still;if(show)e.uniforms.uTime.value=ms*.001}if(nearest?.interactive)active=nearest;renderer.render(scene,camera);if(lastTime){elapsed+=ms-lastTime;frames++}lastTime=ms;if(elapsed>1500){fps=1000*frames/elapsed;budget=renderer.xr.isPresenting&&fps<50?0:1;$('status').textContent=Math.round(fps)+' fps · '+(budget?'adaptive artwork':'preview mode');frames=elapsed=0}});
+renderer.setAnimationLoop(ms=>{let dt=Math.min(clock.getDelta(),.05);tickTravel(dt);applyCenter();move(dt);scene.updateMatrixWorld(true);updateBeams();let head=headCamera();head.getWorldPosition(worldPos);head.getWorldDirection(direction);let nearest=null,best=Infinity;for(let e of exhibits){let p=e.group.position.clone().sub(worldPos),d=p.length();if(d<7&&p.normalize().dot(direction)>.15&&d<best){best=d;nearest=e}}for(let e of exhibits){let show=e===nearest&&budget>0;e.mesh.material=show?e.live:e.still;if(show)e.uniforms.uTime.value=ms*.001}if(nearest?.interactive)active=nearest;renderer.render(scene,camera);if(lastTime){elapsed+=ms-lastTime;frames++}lastTime=ms;if(elapsed>1500){fps=1000*frames/elapsed;budget=renderer.xr.isPresenting&&fps<50?0:1;$('status').textContent=Math.round(fps)+' fps · '+(budget?'adaptive artwork':'preview mode');frames=elapsed=0}});
 </script></body></html>
