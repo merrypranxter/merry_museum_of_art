@@ -2,9 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>The Astral Trash Museum of Art</title>
 <style>*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#f3f3f3;color:#222;font:14px system-ui}canvas{display:block;touch-action:none}#hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:16px}header,footer{align-self:flex-start;background:#fffffff0;border:1px solid #333;padding:12px;max-width:min(95vw,440px);pointer-events:auto}h1{font:600 16px Georgia;margin:0 0 5px;letter-spacing:.14em}button{font:inherit;background:white;border:1px solid #333;color:#222;padding:9px 12px;margin:4px 2px;cursor:pointer}#status{font-size:12px;color:#444}#touch{display:none;position:fixed;bottom:25px;right:12px;pointer-events:auto;touch-action:none}#touch button{width:44px;height:44px;margin:2px}#cross{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;color:#555;font-size:20px} @media(pointer:coarse){#touch{display:block}footer{max-width:55vw;font-size:11px}} </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}</script></head>
-<body><div id="hud"><header><h1>THE ASTRAL TRASH MUSEUM OF ART</h1><div id="room">Grand Atrium</div><div id="status">Initializing…</div><button id="vr">Enter VR</button><button id="home">Atrium</button><button id="center">Recenter</button><button id="seat">Seated: off</button><label> Pace <select id="pace"><option value="1.2">Slow</option><option value="2.0" selected>Normal</option><option value="3.0">Fast</option></select></label><label> Turn <select id="turn"><option value="15">15°</option><option value="30" selected>30°</option><option value="45">45°</option></select></label><button id="record">Record</button></header><footer>WASD / arrows · drag to look or touch interactive art · R resets artwork · click doors. VR: left stick move, right stick snap turn, trigger select / teleport (or walk into a doorway), grip reset art, Y atrium, B recenter, A seated mode.</footer></div><div id="cross">+</div><div id="touch"><div style="text-align:center"><button data-key="w">↑</button></div><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div>
+<body><div id="hud"><header><h1>THE ASTRAL TRASH MUSEUM OF ART</h1><div id="room">Grand Atrium</div><div id="status">Initializing…</div><button id="vr">Enter VR</button><button id="home">Atrium</button><button id="center">Recenter</button><button id="seat">Seated: off</button><label> Pace <select id="pace"><option value="1.2">Slow</option><option value="2.0" selected>Normal</option><option value="3.0">Fast</option></select></label><label> Turn <select id="turn"><option value="15">15°</option><option value="30" selected>30°</option><option value="45">45°</option></select></label><button id="record">Record</button><button id="sound">Sound: on</button></header><footer>WASD / arrows · drag to look or touch interactive art · R resets artwork · click doors. VR: left stick move, right stick snap turn, trigger select / teleport (or walk into a doorway), grip reset art, Y atrium, B recenter, A seated mode, X sound on/off. Desktop: M toggles sound.</footer></div><div id="cross">+</div><div id="touch"><div style="text-align:center"><button data-key="w">↑</button></div><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div>
 <script type="module">
 import * as T from 'three';
+import {createWorldAudio} from './engines/worlds/soundscape.js';
 import {WORLDS,getWorld,buildWorld} from './engines/worlds/holodeck.js';
 import {createKineticMotion} from './engines/shapeshift/kinetic-motion.js';
 import {createLivingSkin} from './engines/shapeshift/living-skin.js';
@@ -15,6 +16,7 @@ import {ShaderPipeline,createArtworkEngine} from './shader-engine.js';
 import {createGovernor,LEVELS} from './quality.js';
 import {prepareMoire} from './engines/itsamoire/museum-adapter.js';
 const $=id=>document.getElementById(id);
+const worldAudio=createWorldAudio();
 const scene=new T.Scene();scene.background=new T.Color(0xf3f3f3);scene.fog=new T.Fog(0xf3f3f3,32,70);
 const camera=new T.PerspectiveCamera(65,innerWidth/innerHeight,.05,90);
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:false});
@@ -352,10 +354,10 @@ function toggleSeat(){if(transition||pendingCenter)return;
  else camera.position.y=seated?1.25:1.65;
 }
 function blocker(mesh,x,z,rx,rz){mesh.userData={type:'blocked'};targets.push(mesh);obstacles.push({x,z,rx,rz})}
-function load(id){unload();roomId=id;room=new T.Group();scene.add(room);
+function load(id){worldAudio.setMode(null);unload();roomId=id;room=new T.Group();scene.add(room);
  scene.background.setHex(0xf3f3f3);scene.fog.color.setHex(0xf3f3f3);scene.fog.near=32;scene.fog.far=70;
  if(getWorld(id)){
-  holodeck=buildWorld(room,id);bounds=holodeck.layout.bounds;floor=holodeck.floor;floor.userData={type:'floor'};targets.push(floor);
+  holodeck=buildWorld(room,id);worldAudio.setMode(holodeck.layout.world.mode);bounds=holodeck.layout.bounds;floor=holodeck.floor;floor.userData={type:'floor'};targets.push(floor);
   scene.background.setHex(holodeck.background);scene.fog.color.setHex(holodeck.background);scene.fog.near=23;scene.fog.far=76;
   const exit=holodeck.layout.exit;door('worlds','Return to Installations',exit.x,exit.z,exit.rotation);
   $('room').textContent=holodeck.layout.world.title;resetPose(holodeck.layout.spawn.z);return;
@@ -464,22 +466,30 @@ function updateHeldArt(frame){
  if(!renderer.xr.isPresenting||transition)return;
  for(const [source,e] of heldSources){if(e.closed){heldSources.delete(source);continue}const h=xrHit(source,frame);if(h?.object.userData.exhibit===e)exhibitInput(e,'move',interactionCoord(h))}
 }
-let session=null;$('vr').onclick=async()=>{try{if(session){await session.end();return}if(!navigator.xr||!await navigator.xr.isSessionSupported('immersive-vr'))throw Error('Immersive VR unavailable on this device');session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:['bounded-floor']});session.addEventListener('end',()=>{session=null;pendingCenter=null;transition=null;setFade(0);governor.reset(2);lastTime=frames=elapsed=0;heldSources.clear();for(const c of controllers)c.userData.heldArt=null;$('vr').textContent='Enter VR';$('hud').style.display='';$('cross').style.display='';resetPose(roomId==='atrium'?10:7)});await renderer.xr.setSession(session);bindXRInput(session);governor.reset(2);lastTime=frames=elapsed=0;camera.position.set(0,0,0);camera.rotation.set(0,0,0);rig.rotation.set(0,0,0);pendingCenter={x:0,z:roomId==='atrium'?10:7,heading:0,frames:3};$('vr').textContent='Exit VR';$('hud').style.display='none';$('cross').style.display='none'}catch(e){$('status').textContent=e.message;session=null}};
+let session=null;
+function syncAudioVisibility(){worldAudio.setHidden(session?session.visibilityState==='hidden':document.hidden)}
+function toggleSound(){worldAudio.setEnabled(!worldAudio.enabled);$('sound').textContent='Sound: '+(worldAudio.enabled?'on':'off');if(worldAudio.enabled)worldAudio.unlock();}
+$('sound').onclick=toggleSound;
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='m'&&!e.repeat)toggleSound();else if(!e.repeat&&worldAudio.enabled)worldAudio.unlock()});
+renderer.domElement.addEventListener('pointerdown',()=>{if(worldAudio.enabled)worldAudio.unlock()});
+document.addEventListener('visibilitychange',syncAudioVisibility);
+$('vr').onclick=async()=>{try{if(worldAudio.enabled)worldAudio.unlock();if(session){await session.end();return}if(!navigator.xr||!await navigator.xr.isSessionSupported('immersive-vr'))throw Error('Immersive VR unavailable on this device');session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:['bounded-floor']});session.addEventListener('visibilitychange',syncAudioVisibility);session.addEventListener('end',()=>{session=null;syncAudioVisibility();pendingCenter=null;transition=null;setFade(0);governor.reset(2);lastTime=frames=elapsed=0;heldSources.clear();for(const c of controllers)c.userData.heldArt=null;$('vr').textContent='Enter VR';$('hud').style.display='';$('cross').style.display='';resetPose(roomId==='atrium'?10:7)});await renderer.xr.setSession(session);bindXRInput(session);syncAudioVisibility();governor.reset(2);lastTime=frames=elapsed=0;camera.position.set(0,0,0);camera.rotation.set(0,0,0);rig.rotation.set(0,0,0);pendingCenter={x:0,z:roomId==='atrium'?10:7,heading:0,frames:3};$('vr').textContent='Exit VR';$('hud').style.display='none';$('cross').style.display='none'}catch(e){$('status').textContent=e.message;session=null}};
 $('home').onclick=()=>travel('atrium');$('center').onclick=recenter;$('seat').onclick=toggleSeat;$('pace').onchange=e=>speed=Number(e.target.value);$('turn').onchange=e=>turnDegrees=Number(e.target.value);let rec=null,chunks=[];$('record').onclick=()=>{try{if(rec?.state==='recording'){rec.stop();return}let stream=renderer.domElement.captureStream(30);rec=new MediaRecorder(stream);chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{let url=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType}));let a=document.createElement('a');a.href=url;a.download='astral-trash-museum-visit.'+(rec.mimeType.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);stream.getTracks().forEach(t=>t.stop());$('record').textContent='Record'};rec.start();$('record').textContent='Stop recording'}catch(e){$('status').textContent=e.message}};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-let snap=false,homeHeld=false,centerHeld=false,seatHeld=false,frames=0,elapsed=0,lastTime=0,fps=72;
+let snap=false,homeHeld=false,centerHeld=false,seatHeld=false,soundHeld=false,frames=0,elapsed=0,lastTime=0,fps=72;
 function move(dt){
- let x=0,z=0,turn=0,home=false,center=false,seat=false;
+ let x=0,z=0,turn=0,home=false,center=false,seat=false,sound=false;
  if(renderer.xr.isPresenting){
   for(const source of session?.inputSources||[]){
    const g=source.gamepad;if(!g)continue;
    const a=g.axes,ax=a.length>=4?a[2]:a[0]||0,ay=a.length>=4?a[3]:a[1]||0;
-   if(source.handedness==='left'){x=ax;z=ay;home=!!g.buttons[5]?.pressed}
+   if(source.handedness==='left'){x=ax;z=ay;home=!!g.buttons[5]?.pressed;sound=!!g.buttons[4]?.pressed}
    else if(source.handedness==='right'){turn=ax;center=!!g.buttons[5]?.pressed;seat=!!g.buttons[4]?.pressed}
   }
   if(home&&!homeHeld&&!transition)travel('atrium');
   if(center&&!centerHeld&&!transition)recenter();
   if(seat&&!seatHeld&&!transition)toggleSeat();
+  if(sound&&!soundHeld)toggleSound();soundHeld=sound;
   homeHeld=home;centerHeld=center;seatHeld=seat;
  }else{
   x=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
@@ -530,10 +540,12 @@ function updateBeams(){
  if(!renderer.xr.isPresenting)return;
  for(const c of controllers){if(!c.visible)continue;c.getWorldPosition(worldPos);direction.set(0,0,-1).transformDirection(c.matrixWorld);const h=hit(worldPos,direction);const beam=c.userData.beam;beam.scale.z=(h?Math.min(40,h.distance):40)/40;beam.material.color.setHex(h&&h.object.userData.type!=='blocked'&&!(h.object.userData.type==='art'&&!h.object.userData.exhibit.interactive)?0x333333:0x999999);}
 }
+const audioPos=new T.Vector3(),audioForward=new T.Vector3(),audioUp=new T.Vector3(),audioQ=new T.Quaternion();
+function updateWorldSound(dt){if(!holodeck||!worldAudio.enabled)return;const head=headCamera();head.getWorldPosition(audioPos);head.getWorldQuaternion(audioQ);audioForward.set(0,0,-1).applyQuaternion(audioQ);audioUp.set(0,1,0).applyQuaternion(audioQ);worldAudio.update(dt,audioPos.toArray(),audioForward.toArray(),audioUp.toArray());}
 load('atrium');
 renderer.setAnimationLoop((ms,frame)=>{
  const dt=Math.min(clock.getDelta(),.05);
- tickTravel(dt);applyCenter();move(dt);scene.updateMatrixWorld(true);updateBeams();updateHeldArt(frame);updateExhibits(ms,headCamera());holodeck?.update(dt,governor.level);
+ tickTravel(dt);applyCenter();move(dt);scene.updateMatrixWorld(true);updateBeams();updateHeldArt(frame);updateExhibits(ms,headCamera());holodeck?.update(dt,governor.level);updateWorldSound(dt);
  renderMuseum();
  if(lastTime){const delta=ms-lastTime;if(delta>0&&delta<250){elapsed+=delta;frames++}else{elapsed=frames=0}}
  lastTime=ms;
