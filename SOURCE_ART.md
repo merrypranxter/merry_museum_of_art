@@ -14,10 +14,17 @@ Five original preset families, museum-selected palette/seed/parameter combinatio
 Validation: original source generated valid 12-color maps for each selected preset; all five actual museum recipes passed per-pixel preview/index/palette correspondence, passive catalog status, phase advance, and mocked resource disposal. Browser shader compilation, visual fidelity and performance on Quest 2 remain untested.
 
 ## Other candidates inspected
-- optical_liar: inspected src/shaders.js and src/app.js. Original GLSL ES 3.00 kernels and input/default mappings offer a good route to real interactive exhibits; requires adaptation to shared shader target, resolution and UV controls. Not integrated yet.
+- optical_liar: integrated initial three original kernels, see below. Remaining engines, breeding and full app controls not ported.
 - linoleumancy: inspected root/src file inventory; pattern.glsl and engine.ts are candidate sources. Full source review and uniform mapping pending.
 - more_noise_candy: inspected root/src inventory; engine/shaders/state separation looks promising. Shader dependencies and feedback requirements need full audit.
 - phosphor_candy_oracle: inspected root/src inventory; spectral-gpu.js and many supporting systems require full audit. Do not import whole app.
 - screenwitch: named repository path returned 404 through GitHub connector; exact repository location/access not resolved.
 
 No existing source repositories were modified. No UI, export, or encoding components were imported.
+
+## Integrated: Optical Liar
+Source: https://github.com/merrypranxter/optical_liar
+
+The exact self-contained kernel block (uniform declarations through boundaryBoil, before the imported shader modules) was extracted from src/shaders.js blob b01417190651c74a174be21d78cc050c3affe2e7. Original default parameters, color swatches and node positions were inspected in src/app.js blob 68c0da446cfe5c7833781eef85025417b8d62c63. The museum adds a GLSL3 vertex/fragment entry point, linear output conversion, target-size uniforms, and UV-based nearest-core selection/drag/reset. Four museum-selected variations are in a dedicated twelfth wing: two interactive phase-defect works and two passive works. The source app's full UI and additional shader families are not imported. The museum chooses an eight-second animation cycle and its own palette/parameter combinations, not saved user compositions.
+
+Actual shader previews are baked into individual 256-pixel-long-edge render targets at a staggered rate, only when the quality governor permits. Preview baking uses a separate fresh adapter, does not overwrite live state, and releases targets on room unload. Failed previews show the neutral placeholder; failed interactive shaders hide the green indicator. Twenty-four source, catalog, uniform, drag/reset and mocked rendering checks passed. No actual GLSL compilation, visual validation, browser execution or Quest 2 benchmarking has been performed.
