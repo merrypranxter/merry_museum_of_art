@@ -24,7 +24,7 @@ export const PAGE_SIZE=5;
 import {feedbackSources} from './engines/shaderslop/feedback-sources.js';
 import {archive} from './engines/shaderslop/archive.js';
 const replacedStudyIds=new Set(['fractal-study-1','fractal-study-2','fractal-study-3','glitch-study-2','experimental-study-1','experimental-study-2','symmetry-study-2','symmetry-study-3','glyph-study-2','glyph-study-3','glitch-study-1','glitch-study-3','glitch-study-4','sculpture-study-1','sculpture-study-2','sculpture-study-3']);
-export const EXHIBITS=COLLECTIONS.filter(([id])=>id!=='moire'&&id!=='optical'&&id!=='pattern'&&id!=='noise'&&id!=='prism').flatMap(([collection])=>names[collection].map((title,i)=>({
+export const EXHIBITS=COLLECTIONS.filter(([id])=>id!=='moire'&&id!=='optical'&&id!=='pattern'&&id!=='noise'&&id!=='prism'&&id!=='worlds').flatMap(([collection])=>names[collection].map((title,i)=>({
  id:collection+'-study-'+(i+1),collection,title,artist:'Museum prototype',
  medium:'Generative study',type:'shader',engine:'study-v1',kind:kind[collection]??4,
  seed:i===4?7:i+1,aspect:1.25,frame:['gallery','float','ink','gallery','float'][i],
