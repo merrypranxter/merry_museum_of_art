@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>The Astral Trash Museum of Art</title>
 <style>*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#f3f3f3;color:#222;font:14px system-ui}canvas{display:block;touch-action:none}#hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:16px}header,footer{align-self:flex-start;background:#fffffff0;border:1px solid #333;padding:12px;max-width:min(95vw,440px);pointer-events:auto}h1{font:600 16px Georgia;margin:0 0 5px;letter-spacing:.14em}button{font:inherit;background:white;border:1px solid #333;color:#222;padding:9px 12px;margin:4px 2px;cursor:pointer}#status{font-size:12px;color:#444}#touch{display:none;position:fixed;bottom:25px;right:12px;pointer-events:auto;touch-action:none}#touch button{width:44px;height:44px;margin:2px}#cross{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;color:#555;font-size:20px} @media(pointer:coarse){#touch{display:block}footer{max-width:55vw;font-size:11px}} </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}</script></head>
-<body><div id="hud"><header><h1>THE ASTRAL TRASH MUSEUM OF ART</h1><div id="room">Grand Atrium</div><div id="status">Initializing…</div><button id="vr">Enter VR</button><button id="home">Atrium</button><button id="center">Recenter</button><button id="seat">Seated: off</button><label> Pace <select id="pace"><option value="1.2">Slow</option><option value="2.0" selected>Normal</option><option value="3.0">Fast</option></select></label><label> Turn <select id="turn"><option value="15">15°</option><option value="30" selected>30°</option><option value="45">45°</option></select></label><button id="record">Record</button><button id="sound">Sound: on</button></header><footer>WASD / arrows · drag to look or touch interactive art · R resets artwork · click doors. VR: raise left wrist for menu, tap with right-hand tip; left stick click pins/hides menu. Left stick move, right stick snap turn, trigger select / teleport (or walk into a doorway), grip reset art, Y atrium, B recenter, A seated mode, X sound on/off. In installations, select a named viewpoint to move there. Desktop: M toggles sound.</footer></div><div id="cross">+</div><div id="touch"><div style="text-align:center"><button data-key="w">↑</button></div><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div>
+<body><div id="hud"><header><h1>THE ASTRAL TRASH MUSEUM OF ART</h1><div id="room">Grand Atrium</div><div id="status">Initializing…</div><button id="vr">Enter VR</button><button id="home">Atrium</button><button id="center">Recenter</button><button id="seat">Seated: off</button><label> Pace <select id="pace"><option value="1.2">Slow</option><option value="2.0" selected>Normal</option><option value="3.0">Fast</option></select></label><label> Turn <select id="turn"><option value="15">15°</option><option value="30" selected>30°</option><option value="45">45°</option></select></label><button id="inspect">Inspect art</button><button id="backview" disabled>Back to view</button><button id="record">Record</button><button id="sound">Sound: on</button></header><footer>WASD / arrows · drag to look or touch interactive art · R resets artwork · I inspect · O return · click doors. VR: raise left wrist for menu, tap with right-hand tip; left stick click pins/hides menu. Left stick move, right stick snap turn, trigger select / teleport (or walk into a doorway), grip reset art, Y atrium, B recenter, A seated mode, X sound on/off. In installations, select a named viewpoint to move there. Desktop: M toggles sound.</footer></div><div id="cross">+</div><div id="touch"><div style="text-align:center"><button data-key="w">↑</button></div><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div>
 <script type="module">
 import * as T from 'three';
 import {createWristMenu} from './wrist-menu.js';
@@ -12,7 +12,7 @@ import {WORLDS,getWorld,buildWorld} from './engines/worlds/holodeck.js';
 import {createKineticMotion} from './engines/shapeshift/kinetic-motion.js';
 import {createLivingSkin} from './engines/shapeshift/living-skin.js';
 import {makeSculpture} from './engines/shapeshift/museum-sculpture.js';
-import {approachDoor,validDestination,stickAxes,walkingVector,safeStep} from './navigation.js';
+import {approachDoor,validDestination,stickAxes,walkingVector,safeStep,inspectionSpot} from './navigation.js';
 import {COLLECTIONS as collections,getPage} from './catalog.js';
 import {ShaderPipeline,createArtworkEngine} from './shader-engine.js';
 import {createGovernor,LEVELS} from './quality.js';
@@ -50,7 +50,7 @@ function headOffset(out){rig.updateMatrixWorld(true);headPosition(out);return ri
 function setFade(v){fadeMat.opacity=v;fadeMesh.visible=v>0}
 function travel(id,point=null){if(transition||(id&&!getWorld(id)&&!validDestination(id,collections)))return;transition={id,point,phase:'out',time:0};for(const source of [...heldSources.keys()])endXRInput(source);}
 function tickTravel(dt){if(!transition)return false;let t=transition;t.time+=dt;
- if(t.phase==='out'){setFade(Math.min(1,t.time/.16));if(t.time>=.16){if(t.id){try{load(t.id)}catch(error){console.error('Gallery entry failed',t.id,error);try{load('atrium')}catch(fallback){console.error(fallback)}$('status').textContent='Gallery entry failed: '+error.message;}}else if(t.point)placeHead(t.point.x,t.point.z);t.phase='in';t.time=0}}
+ if(t.phase==='out'){setFade(Math.min(1,t.time/.16));if(t.time>=.16){if(t.id){try{load(t.id)}catch(error){console.error('Gallery entry failed',t.id,error);try{load('atrium')}catch(fallback){console.error(fallback)}$('status').textContent='Gallery entry failed: '+error.message;}}else if(t.point){if(Number.isFinite(t.point.heading))faceHead(t.point.heading);placeHead(t.point.x,t.point.z);}t.phase='in';t.time=0}}
  else{setFade(1-Math.min(1,t.time/.24));if(t.time>=.24){transition=null;setFade(0)}}return true;
 }
 const gray=(n)=>new T.MeshBasicMaterial({color:n});
@@ -67,7 +67,7 @@ const shared=new Set([ink,dark,pale,white,edgeMat,guideMat,paperTex,graphite,gho
 let holodeck=null;
 let room,roomId='atrium',targets=[],exhibits=[],obstacles=[],doors=[],floor,active=null,bounds={x:10,z:12},yaw=0,pitch=0;
 const clock=new T.Clock(), ray=new T.Raycaster(), worldPos=new T.Vector3(), direction=new T.Vector3();
-const mediaLoader=new T.TextureLoader();let focused=null;const artVector=new T.Vector3();
+const mediaLoader=new T.TextureLoader();let focused=null,selectedArt=null,inspection=null;const artVector=new T.Vector3();
 function lineSegments(points,mat=guideMat){let g=new T.BufferGeometry().setFromPoints(points.map(p=>new T.Vector3(...p)));let l=new T.LineSegments(g,mat);room.add(l);return l}
 function solid(w,h,d,x,y,z,mat=white,outline=true){let g=new T.BoxGeometry(w,h,d),m=new T.Mesh(g,mat);m.position.set(x,y,z);room.add(m);if(outline)m.add(new T.LineSegments(new T.EdgesGeometry(g),edgeMat));return m}
 function textPlane(label,w,h,x,y,z,rot=0,small=false){let c=document.createElement('canvas');c.width=1024;c.height=256;let a=c.getContext('2d');a.fillStyle='#f6f6f6';a.fillRect(0,0,c.width,c.height);a.fillStyle='#222';a.textAlign='center';a.textBaseline='middle';a.font=(small?'42':'58')+'px Georgia';a.fillText(label,512,128,980);let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;let m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}));m.position.set(x,y,z);m.rotation.y=rot;room.add(m);return m}
@@ -273,6 +273,7 @@ function sculpture(def,x,z){
  placard(plaque,2.2,.38,x,.48,z+1.17,0);
 }
 function unload(){
+ selectedArt=null;inspection=null;syncInspectionButtons();
  if(!room)return;const atmosphereResources=holodeck?.atmosphere.resources||[];holodeck=null;shaderPipeline.release();scene.remove(room);const done=new Set();
  function dispose(x){if(!x||shared.has(x)||done.has(x))return;done.add(x);if(x.map)dispose(x.map);x.dispose?.()}
  for(const e of exhibits){e.closed=true;releaseVideo(e);e.engineInstance?.dispose();if(e.skin){e.skin.dispose();done.add(e.skin.material);}if(e.previewTarget){e.still.map=null;e.previewTarget.dispose();}dispose(e.still);dispose(e.tex)}
@@ -320,6 +321,10 @@ function updateExhibits(ms,head){
    if(score<best){best=score;next=e;nextDistance=d}
   }
  }
+ if(inspection?.art&&!inspection.art.closed){
+  const e=inspection.art,d=worldPos.distanceTo(e.group.position);
+  if(d<4.5&&e.type!=='image'&&!e.shaderFailed&&!e.videoFailed){next=e;nextDistance=d;}
+ }
  if(!governor.level||transition)next=null;
  if(next!==focused){
   if(focused){focused.mesh.material=focused.still;focused.skin?.pause();focused.motion?.pause();if(focused.type==='video')releaseVideo(focused);if(focused.engine==='more-noise-candy-v1')focused.engineInstance?.resize(256,256)}
@@ -344,6 +349,46 @@ function placeHead(x,z){
  headPosition(centerPosition);
  rig.position.x+=x-centerPosition.x;rig.position.z+=z-centerPosition.z;
  rig.updateMatrixWorld(true);
+}
+const inspectPos=new T.Vector3(),inspectDir=new T.Vector3(),inspectTarget=new T.Vector3(),inspectQuat=new T.Quaternion();
+function headingNow(){
+ headCamera().getWorldDirection(inspectDir);
+ return Math.hypot(inspectDir.x,inspectDir.z)>.05?Math.atan2(-inspectDir.x,-inspectDir.z):rig.rotation.y;
+}
+function faceHead(heading){
+ if(renderer.xr.isPresenting){
+  headPosition(centerPosition);headOffset(headLocal);rig.rotation.y+=heading-headingNow();
+  headLocal.applyAxisAngle(yAxis,rig.rotation.y);
+  rig.position.x=centerPosition.x-headLocal.x;rig.position.z=centerPosition.z-headLocal.z;
+ }else{yaw=heading-rig.rotation.y;camera.rotation.set(pitch,yaw,0,'YXZ');}
+ rig.updateMatrixWorld(true);
+}
+function chooseArt(e){
+ if(!e||e.closed)return;
+ selectedArt=e;syncInspectionButtons();
+}
+function inspectionCandidate(){return selectedArt&&!selectedArt.closed?selectedArt:focused&&!focused.closed?focused:null;}
+function syncInspectionButtons(){
+ $('inspect').disabled=!inspectionCandidate();$('backview').disabled=!inspection;
+}
+function inspectArtwork(){
+ if(transition||pendingCenter)return;
+ const e=inspectionCandidate();if(!e)return;
+ headPosition(inspectPos);e.mesh.getWorldPosition(inspectTarget);
+ let nx,nz;
+ if(e.type==='sculpture'){nx=inspectPos.x-inspectTarget.x;nz=inspectPos.z-inspectTarget.z;if(Math.hypot(nx,nz)<.01){nx=0;nz=1;}}
+ else{e.mesh.getWorldQuaternion(inspectQuat);inspectDir.set(0,0,1).applyQuaternion(inspectQuat);nx=inspectDir.x;nz=inspectDir.z;}
+ const spot=inspectionSpot(inspectTarget.x,inspectTarget.z,nx,nz,clearPoint,e.type==='sculpture');
+ if(!spot){$('status').textContent='No clear inspection spot';return;}
+ // Keep the original departure point when inspecting multiple works in one gallery.
+ const back=inspection?.back||{x:inspectPos.x,z:inspectPos.z,heading:headingNow()};
+ inspection={art:e,back};syncInspectionButtons();travel(null,spot);
+}
+function returnFromInspection(){
+ if(!inspection||transition||pendingCenter)return;
+ const back=inspection.back;inspection=null;syncInspectionButtons();
+ if(clearPoint(back.x,back.z))travel(null,back);
+ else if(clearPoint(0,spawnZ))travel(null,{x:0,z:spawnZ,heading:0});
 }
 function resetPose(z=6){
  spawnZ=z;
@@ -434,7 +479,7 @@ function load(id){worldAudio.setMode(null);unload();roomId=id;room=new T.Group()
 
 function hit(origin,dir){ray.set(origin,dir);ray.far=40;return ray.intersectObjects(targets,false)[0]}
 function interactionCoord(h){const e=h?.object.userData.exhibit;return e?.type==='sculpture'?e.mesh.worldToLocal(h.point.clone()).toArray():h?.uv;}
-function action(h){if(!h||transition||pendingCenter)return;let data=h.object.userData;if(data.type==='door'){travel(data.id);return}if(data.type==='observation'){const p=observationDestination(data.spot,clearPoint);if(holodeck&&p)travel(null,p);return}if(data.type==='floor'){let x=T.MathUtils.clamp(h.point.x,-bounds.x,bounds.x),z=T.MathUtils.clamp(h.point.z,-bounds.z,bounds.z);if(clearPoint(x,z))travel(null,{x,z});return}if(data.type==='art'){let e=data.exhibit;if(!e.interactive)return;exhibitInput(e,'start',interactionCoord(h));exhibitInput(e,'end',interactionCoord(h))}}
+function action(h){if(!h||transition||pendingCenter)return;let data=h.object.userData;if(data.type==='door'){travel(data.id);return}if(data.type==='observation'){const p=observationDestination(data.spot,clearPoint);if(holodeck&&p)travel(null,p);return}if(data.type==='floor'){let x=T.MathUtils.clamp(h.point.x,-bounds.x,bounds.x),z=T.MathUtils.clamp(h.point.z,-bounds.z,bounds.z);if(clearPoint(x,z))travel(null,{x,z});return}if(data.type==='art'){let e=data.exhibit;chooseArt(e);if(!e.interactive)return;exhibitInput(e,'start',interactionCoord(h));exhibitInput(e,'end',interactionCoord(h))}}
 let keys=new Set();addEventListener('keydown',e=>{keys.add(e.key.toLowerCase());if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault()});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
 document.querySelectorAll('[data-key]').forEach(b=>{b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)};b.onpointerup=b.onpointercancel=()=>keys.delete(b.dataset.key)});
 function pointerHit(e){
@@ -444,7 +489,7 @@ function pointerHit(e){
 let drag=null;
 renderer.domElement.addEventListener('pointerdown',e=>{
  if(renderer.xr.isPresenting||transition||pendingCenter||drag)return;
- const h=pointerHit(e);const art=h?.object.userData.exhibit;
+ const h=pointerHit(e);const art=h?.object.userData.exhibit;if(art)chooseArt(art);
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,dist:0,art:null};
  if(art?.interactive&&exhibitInput(art,'start',interactionCoord(h)))drag.art=art;
  renderer.domElement.setPointerCapture(e.pointerId);
@@ -488,7 +533,7 @@ function xrHit(source,frame){
 function beginXRInput(event){
  if(transition||pendingCenter)return false;
  if(wrist.consumeSelect(event.inputSource,event.frame,renderer.xr.getReferenceSpace(),performance.now()))return true;
- const h=xrHit(event.inputSource,event.frame),e=h?.object.userData.exhibit;
+ const h=xrHit(event.inputSource,event.frame),e=h?.object.userData.exhibit;if(e)chooseArt(e);
  if(e?.interactive&&exhibitInput(e,'start',interactionCoord(h))){heldSources.set(event.inputSource,e);return true;}
  if(h&&h.object.userData.type!=='art'&&h.object.userData.type!=='blocked'){action(h);return true;}return false;
 }
@@ -513,12 +558,13 @@ function adjacentPage(delta){
  return target>=0&&target<pageCache.total?collection+'@'+target:null;
 }
 const wrist=createWristMenu(rig,{
- getState:()=>({title:$('room').textContent,buttons:[
+ getState:()=>({title:inspectionCandidate()?.title||$('room').textContent,buttons:[
   {label:'Grand Atrium'},{label:'Recenter'},
   {label:'Seated: '+(seated?'on':'off')},{label:'Sound: '+(worldAudio.enabled?'on':'off')},
   {label:'Pace: '+(speed===1.2?'slow':speed===3?'fast':'normal')},{label:'Turn: '+turnDegrees+'°'},
   {label:'Reset art',disabled:!active?.interactive&&!focused?.interactive},{label:rec?.state==='recording'?'Stop recording':'Record'},
-  {label:'Previous gallery',disabled:!adjacentPage(-1)},{label:'Next gallery',disabled:!adjacentPage(1)}
+  {label:'Previous gallery',disabled:!adjacentPage(-1)},{label:'Next gallery',disabled:!adjacentPage(1)},
+  {label:'Inspect art',disabled:!inspectionCandidate()},{label:'Back to view',disabled:!inspection}
  ]}),
  onContact:source=>{if(source)endXRInput(source)},
  onAction:i=>{
@@ -532,6 +578,7 @@ const wrist=createWristMenu(rig,{
   else if(i===6)resetArtwork(active?.interactive?active:focused);
   else if(i===7)$('record').click();
   else if(i===8||i===9){const id=adjacentPage(i===8?-1:1);if(id)travel(id)}
+  else if(i===10)inspectArtwork();else if(i===11)returnFromInspection();
  }
 });
 function syncAudioVisibility(){worldAudio.setHidden(session?session.visibilityState==='hidden':document.hidden)}
@@ -541,7 +588,7 @@ addEventListener('keydown',e=>{if(e.key.toLowerCase()==='m'&&!e.repeat)toggleSou
 renderer.domElement.addEventListener('pointerdown',()=>{if(worldAudio.enabled)worldAudio.unlock()});
 document.addEventListener('visibilitychange',syncAudioVisibility);
 $('vr').onclick=async()=>{try{if(worldAudio.enabled)worldAudio.unlock();if(session){await session.end();return}if(!navigator.xr||!await navigator.xr.isSessionSupported('immersive-vr'))throw Error('Immersive VR unavailable on this device');session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:['bounded-floor']});session.addEventListener('visibilitychange',syncAudioVisibility);session.addEventListener('end',()=>{session=null;wrist.reset();syncAudioVisibility();pendingCenter=null;transition=null;setFade(0);governor.reset(2);lastTime=frames=elapsed=0;heldSources.clear();for(const c of controllers)c.userData.heldArt=null;$('vr').textContent='Enter VR';$('hud').style.display='';$('cross').style.display='';poseReady=false;resetPose(spawnZ)});await renderer.xr.setSession(session);bindXRInput(session);syncAudioVisibility();governor.reset(2);lastTime=frames=elapsed=0;camera.position.set(0,0,0);camera.rotation.set(0,0,0);rig.rotation.set(0,0,0);poseReady=false;pendingCenter={x:0,z:spawnZ,heading:0,frames:1};$('vr').textContent='Exit VR';$('hud').style.display='none';$('cross').style.display='none'}catch(e){$('status').textContent=e.message;session=null}};
-$('home').onclick=()=>travel('atrium');$('center').onclick=recenter;$('seat').onclick=toggleSeat;$('pace').onchange=e=>speed=Number(e.target.value);$('turn').onchange=e=>turnDegrees=Number(e.target.value);let rec=null,chunks=[];$('record').onclick=()=>{try{if(rec?.state==='recording'){rec.stop();return}let stream=renderer.domElement.captureStream(30);rec=new MediaRecorder(stream);chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{let url=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType}));let a=document.createElement('a');a.href=url;a.download='astral-trash-museum-visit.'+(rec.mimeType.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);stream.getTracks().forEach(t=>t.stop());$('record').textContent='Record'};rec.start();$('record').textContent='Stop recording'}catch(e){$('status').textContent=e.message}};
+$('inspect').onclick=inspectArtwork;$('backview').onclick=returnFromInspection;addEventListener('keydown',e=>{if(e.repeat)return;if(e.key.toLowerCase()==='i')inspectArtwork();if(e.key.toLowerCase()==='o')returnFromInspection()});$('home').onclick=()=>travel('atrium');$('center').onclick=recenter;$('seat').onclick=toggleSeat;$('pace').onchange=e=>speed=Number(e.target.value);$('turn').onchange=e=>turnDegrees=Number(e.target.value);let rec=null,chunks=[];$('record').onclick=()=>{try{if(rec?.state==='recording'){rec.stop();return}let stream=renderer.domElement.captureStream(30);rec=new MediaRecorder(stream);chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{let url=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType}));let a=document.createElement('a');a.href=url;a.download='astral-trash-museum-visit.'+(rec.mimeType.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);stream.getTracks().forEach(t=>t.stop());$('record').textContent='Record'};rec.start();$('record').textContent='Stop recording'}catch(e){$('status').textContent=e.message}};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 let snap=false,homeHeld=false,centerHeld=false,seatHeld=false,soundHeld=false,frames=0,elapsed=0,lastTime=0,fps=72;
 function move(dt){
@@ -606,16 +653,16 @@ function renderMuseum(){
   renderer.render(scene,camera);
  }finally{renderer.debug.onShaderError=previous;if(e?.shaderFailed)e.mesh.material=e.still;}
 }
-function updateBeams(){
+function updateBeams(frame){
  if(!renderer.xr.isPresenting)return;
- for(const c of controllers){c.userData.beam.visible=!wrist.owns(c.userData.source);if(!c.visible||!c.userData.beam.visible)continue;c.getWorldPosition(worldPos);direction.set(0,0,-1).transformDirection(c.matrixWorld);const h=hit(worldPos,direction);const beam=c.userData.beam;beam.scale.z=(h?Math.min(40,h.distance):40)/40;beam.material.color.setHex(h&&h.object.userData.type!=='blocked'&&!(h.object.userData.type==='art'&&!h.object.userData.exhibit.interactive)?0x333333:0x999999);}
+ for(const c of controllers){c.userData.beam.visible=!wrist.owns(c.userData.source);if(!c.visible||!c.userData.beam.visible)continue;c.getWorldPosition(worldPos);direction.set(0,0,-1).transformDirection(c.matrixWorld);const h=hit(worldPos,direction);if(!wrist.isVisible()&&c.userData.source?.handedness==='right'){const aimed=xrHit(c.userData.source,frame)?.object.userData.exhibit;if(aimed)chooseArt(aimed)}const beam=c.userData.beam;beam.scale.z=(h?Math.min(40,h.distance):40)/40;beam.material.color.setHex(h&&h.object.userData.type!=='blocked'&&!(h.object.userData.type==='art'&&!h.object.userData.exhibit.interactive)?0x333333:0x999999);}
 }
 const audioPos=new T.Vector3(),audioForward=new T.Vector3(),audioUp=new T.Vector3(),audioQ=new T.Quaternion();
 function updateWorldSound(dt){if(!holodeck||!worldAudio.enabled)return;const head=headCamera();head.getWorldPosition(audioPos);head.getWorldQuaternion(audioQ);audioForward.set(0,0,-1).applyQuaternion(audioQ);audioUp.set(0,1,0).applyQuaternion(audioQ);worldAudio.update(dt,audioPos.toArray(),audioForward.toArray(),audioUp.toArray());}
 load('atrium');
 renderer.setAnimationLoop((ms,frame)=>{
  const dt=Math.min(clock.getDelta(),.05);
- if(updateTracking(frame)){tickTravel(dt);applyCenter();move(dt);scene.updateMatrixWorld(true);if(renderer.xr.isPresenting)wrist.update(frame,renderer.xr.getReferenceSpace(),session?.inputSources,trackedHead,ms);else wrist.hide();updateBeams();updateHeldArt(frame);updateExhibits(ms,headCamera());holodeck?.update(dt,governor.level);updateWorldSound(dt);}else wrist.hide();
+ if(updateTracking(frame)){tickTravel(dt);applyCenter();move(dt);scene.updateMatrixWorld(true);if(renderer.xr.isPresenting)wrist.update(frame,renderer.xr.getReferenceSpace(),session?.inputSources,trackedHead,ms);else wrist.hide();updateBeams(frame);updateHeldArt(frame);updateExhibits(ms,headCamera());syncInspectionButtons();holodeck?.update(dt,governor.level);updateWorldSound(dt);}else wrist.hide();
  renderMuseum();
  if(lastTime){const delta=ms-lastTime;if(delta>0&&delta<250){elapsed+=delta;frames++}else{elapsed=frames=0}}
  lastTime=ms;

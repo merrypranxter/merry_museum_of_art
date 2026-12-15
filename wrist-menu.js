@@ -1,9 +1,9 @@
 import * as T from 'three';
-export function buttonAt(x,y,w=.34,h=.26){
+export function buttonAt(x,y,w=.34,h=.30){
  const u=x/w+.5,v=.5-y/h;
  if(u<.035||u>.965||v<.25||v>.96)return -1;
- const col=u<.5?0:1,row=Math.min(4,Math.floor((v-.25)/.142));
- if(Math.abs(u-(col?.75:.25))>.215||Math.abs(v-(.25+(row+.5)*.142))>.061)return -1;
+ const col=u<.5?0:1,row=Math.min(5,Math.floor((v-.25)/.118));
+ if(Math.abs(u-(col?.75:.25))>.215||Math.abs(v-(.25+(row+.5)*.118))>.050)return -1;
  return row*2+col;
 }
 export function tapStep(armed,z,index,visible=true){
@@ -13,7 +13,7 @@ export function tapStep(armed,z,index,visible=true){
  return {armed:z<=.012?false:armed,fire:false};
 }
 export function createWristMenu(rig,{getState,onAction,onContact}){
- const W=.34,H=.26,canvas=document.createElement('canvas');canvas.width=1024;canvas.height=784;
+ const W=.34,H=.30,canvas=document.createElement('canvas');canvas.width=1024;canvas.height=904;
  const ctx=canvas.getContext('2d'),tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;
  const panel=new T.Mesh(new T.PlaneGeometry(W,H),new T.MeshBasicMaterial({map:tex,depthTest:false,depthWrite:false,toneMapped:false}));panel.renderOrder=900;panel.visible=false;rig.add(panel);
  const tip=new T.Mesh(new T.SphereGeometry(.008,10,8),new T.MeshBasicMaterial({color:0x7844d7,depthTest:false,depthWrite:false}));tip.renderOrder=901;tip.visible=false;rig.add(tip);
@@ -34,9 +34,9 @@ export function createWristMenu(rig,{getState,onAction,onContact}){
   ctx.fillStyle='#cfb5ff';ctx.font='36px system-ui';ctx.fillText(state.title,38,111,948);
   ctx.fillStyle='#c1becb';ctx.font='25px system-ui';ctx.fillText('Tap with right-hand tip   ·   Left stick click: pin / hide',38,159,948);
   buttons.forEach((b,i)=>{
-   const col=i%2,row=Math.floor(i/2),cx=(col?.75:.25)*w,cy=(.25+(row+.5)*.142)*h;
+   const col=i%2,row=Math.floor(i/2),cx=(col?.75:.25)*w,cy=(.25+(row+.5)*.118)*h;
    ctx.fillStyle=b.disabled?'#35333b':i===active?'#cfef9d':i===hover?'#d0b6ff':'#f3efe6';
-   ctx.fillRect(cx-.215*w,cy-.061*h,.43*w,.122*h);
+   ctx.fillRect(cx-.215*w,cy-.050*h,.43*w,.100*h);
    ctx.fillStyle=b.disabled?'#9995a2':'#201d29';ctx.font='bold 34px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(b.label,cx,cy,.40*w);
    ctx.textAlign='left';ctx.textBaseline='alphabetic';
   });tex.needsUpdate=true;
@@ -88,5 +88,5 @@ export function createWristMenu(rig,{getState,onAction,onContact}){
   if(Math.abs(origin.x)>W/2||Math.abs(origin.y)>H/2)return false;
   activate(buttonAt(origin.x,origin.y,W,H),ms,source);return true;
  }
- return {update,reset,hide,consumeSelect,owns:source=>panel.visible&&near&&source===rightSource};
+ return {update,reset,hide,consumeSelect,isVisible:()=>panel.visible,owns:source=>panel.visible&&near&&source===rightSource};
 }

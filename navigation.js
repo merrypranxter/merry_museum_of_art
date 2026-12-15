@@ -43,3 +43,18 @@ export function safeStep(x,z,dx,dz,bounds,obstacles,radius=.28){
  if(allowed(x,z+dz))z+=dz;
  return [x,z];
 }
+
+// Candidate viewing spots, ordered by proximity and unobstructed floor space.
+export function inspectionSpot(x,z,nx,nz,clear,sculpture=false){
+ const mag=Math.hypot(nx,nz);if(!Number.isFinite(mag)||mag<.001)return null;
+ nx/=mag;nz/=mag;
+ // Wall art stays on the inward-facing side. Sculptures allow alternative sides.
+ const angles=sculpture?[0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,Math.PI]:[0,.18,-.18,.35,-.35];
+ const distances=sculpture?[2.35,2.7,3.1,3.6]:[1.25,1.55,1.9,2.3,2.8];
+ for(const d of distances)for(const angle of angles){
+  const vx=nx*Math.cos(angle)-nz*Math.sin(angle),vz=nx*Math.sin(angle)+nz*Math.cos(angle);
+  const px=x+vx*d,pz=z+vz*d;
+  if(clear(px,pz))return {x:px,z:pz,heading:Math.atan2(vx,vz)};
+ }
+ return null;
+}
