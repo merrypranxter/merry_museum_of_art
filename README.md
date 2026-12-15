@@ -12,10 +12,10 @@ Serve this repository over HTTPS (for example GitHub Pages from main / root, or 
 - Flat browser recording is experimental; immersive recording is not yet implemented. Headset system capture can be used independently.
 
 ## Design contract
-Architecture is a walkable graphite architectural drawing: equal-RGB grayscale, extremely faint aged-paper grain, architectural edges and construction lines, crosshatching to be expanded. No warm/cool tint. Artwork and tiny green interactive indicators are the only deliberate color. Interactive works are scattered naturally among passive exhibits, not separated into an interaction zone. Green indicates that an artwork supports input, not that its expensive shader is necessarily running.
+Architecture is a walkable graphite architectural drawing: equal-RGB grayscale, extremely faint aged-paper grain, architectural edges and construction lines, fine crosshatching and stable world-space graphite ornament. No warm/cool tint. Artwork and tiny green interactive indicators are the only deliberate color. Interactive works are scattered naturally among passive exhibits, not separated into an interaction zone. Green indicates that an artwork supports input, not that its expensive shader is necessarily running.
 
 ## Prototype status
-- Grand atrium, independent collection rooms, selectable doors, basic exhibit frames, placards, pencil-like materials.
+- Grand atrium, independent collection rooms, selectable doors, basic exhibit frames, placards, pencil-like materials, and refined architectural drafting details.
 - Placeholder original mathematical studies only; no existing art repositories imported yet.
 - Single renderer, one active room, explicit resource disposal, one nearby live shader at a time, static previews elsewhere, basic low-frame-rate fallback.
 - Prototype shader executes directly on a framed mesh; offscreen single-render texture scheduling, video/still import, exhibit manifests and calibrated adaptive quality are next.
@@ -24,7 +24,7 @@ Architecture is a walkable graphite architectural drawing: equal-RGB grayscale, 
 
 ## Roadmap
 1. Verify first playable build and comfort controls.
-2. Improve graphite architectural rendering, hall layout, and transition UX.
+2. Graphite architectural refinement committed; hall layout, headset verification and transition UX remain in progress.
 3. Modular collection/exhibit manifest and image/loop support.
 4. One shared offscreen shader pipeline, custom interaction adapters, profiling.
 5. Audit and selectively integrate original shader engines and curated exports.
