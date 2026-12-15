@@ -23,7 +23,7 @@ const kind={prism:0,glitch:1,fractal:2,moire:3};
 export const PAGE_SIZE=5;
 import {feedbackSources} from './engines/shaderslop/feedback-sources.js';
 import {archive} from './engines/shaderslop/archive.js';
-const replacedStudyIds=new Set(['fractal-study-1','fractal-study-2','fractal-study-3','glitch-study-2','experimental-study-1','experimental-study-2','symmetry-study-2','symmetry-study-3','glyph-study-2','glyph-study-3','glitch-study-1','glitch-study-3','glitch-study-4']);
+const replacedStudyIds=new Set(['fractal-study-1','fractal-study-2','fractal-study-3','glitch-study-2','experimental-study-1','experimental-study-2','symmetry-study-2','symmetry-study-3','glyph-study-2','glyph-study-3','glitch-study-1','glitch-study-3','glitch-study-4','sculpture-study-1','sculpture-study-2','sculpture-study-3']);
 export const EXHIBITS=COLLECTIONS.filter(([id])=>id!=='moire'&&id!=='optical'&&id!=='pattern'&&id!=='noise'&&id!=='prism').flatMap(([collection])=>names[collection].map((title,i)=>({
  id:collection+'-study-'+(i+1),collection,title,artist:'Museum prototype',
  medium:'Generative study',type:'shader',engine:'study-v1',kind:kind[collection]??4,
@@ -143,6 +143,17 @@ EXHIBITS.push(...[
  sourceFile:feedbackSources[w.feedbackId].file,sourceBlob:feedbackSources[w.feedbackId].blob,
  recipe:{feedbackId:w.feedbackId}
 })));
+// Original Shapeshift generator with museum-curated shape recipes and skins.
+const sculptureWorks=[
+ {id:'shape-organism',title:'Anatomy of a Hypersurface',shape:{family:'Superorganism',seed:8127,complexity:7,detail:32,shape:.68,twist:.52,ripple:.12,warp:.09},palette:['#171043','#6334f5','#ff42c5','#f6ee55','#00dfba']},
+ {id:'shape-knot',title:'Impossible Braid',shape:{family:'Braided knot',seed:3409,complexity:9,detail:32,tube:.24,shape:.85,twist:.33,bulge:.15,ripple:.06,warp:.06},palette:['#26113f','#de256f','#ff9f42','#eafa55','#14c5e3']},
+ {id:'shape-gyroid',title:'Porous Infinity',shape:{family:'Gyroid shell',seed:1976,complexity:5,detail:28,tube:.16,shape:.4,twist:.3,ripple:.06,warp:.05},palette:['#18153d','#7350ef','#00e4ce','#f7ff80','#ff58b6']}
+];
+EXHIBITS.push(...sculptureWorks.map(w=>({
+ id:w.id,collection:'sculpture',title:w.title,artist:'Merrypranxter',medium:'Shapeshift 3D · Mathematical sculpture',
+ type:'sculpture',engine:'shapeshift-v1',interactive:false,sourceRepo:'merrypranxter/shapeshift_3D',
+ sourceBlob:'4e275f944fd0921cb1ae0a65238f941ed55277bc',recipe:{shape:w.shape,palette:w.palette}
+})));
 EXHIBITS.push({
  id:'experimental-image-demo',collection:'experimental',title:'Print Study',
  artist:'Museum prototype',medium:'Static vector image',type:'image',
@@ -156,8 +167,8 @@ EXHIBITS.push({
 // Only registered shader engines with input support may advertise interactivity.
 export function normalizeExhibit(e){
  if(!e||!e.id||!e.title||!COLLECTIONS.some(c=>c[0]===e.collection))return null;
- if(!['image','video','shader'].includes(e.type))return null;
- if(e.type!=='shader'&&(typeof e.src!=='string'||!e.src.trim()))return null;
+ if(!['image','video','shader','sculpture'].includes(e.type))return null;
+ if(['image','video'].includes(e.type)&&(typeof e.src!=='string'||!e.src.trim()))return null;
  if(e.type==='shader'&&!['study-v1','itsamoire-v1','optical-liar-v1','linoleumancy-v1','more-noise-candy-v1','phosphor-oracle-v1','shaderslop-v1','shaderslop-feedback-v1'].includes(e.engine))return null;
  if(e.engine==='itsamoire-v1'&&(!e.recipe||e.collection!=='moire'))return null;
  if(e.engine==='optical-liar-v1'&&(!e.recipe||!['ghost','vortex','boundary'].includes(e.recipe.kernel)||!Array.isArray(e.recipe.palette)||e.recipe.palette.length!==6||!e.recipe.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c))))return null;
@@ -166,6 +177,7 @@ export function normalizeExhibit(e){
  if(e.engine==='phosphor-oracle-v1'&&(!e.recipe||!['anatomy','prism'].includes(e.recipe.lab)||!Array.isArray(e.recipe.palette)||e.recipe.palette.length!==5||!e.recipe.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c))||!e.recipe.settings||!['quantum','territories','predation','cannibal'].includes(e.recipe.law)))return null;
  if(e.engine==='shaderslop-v1'&&(!e.recipe||!Object.prototype.hasOwnProperty.call(archive,e.recipe.archiveId)||!Number.isFinite(e.recipe.start)||!Number.isFinite(e.recipe.speed)))return null;
  if(e.engine==='shaderslop-feedback-v1'&&(!e.recipe||!Object.prototype.hasOwnProperty.call(feedbackSources,e.recipe.feedbackId)))return null;
+ if(e.type==='sculpture'&&(e.collection!=='sculpture'||e.engine!=='shapeshift-v1'||!e.recipe?.shape||!['Superorganism','Braided knot','Gyroid shell'].includes(e.recipe.shape.family)||!Number.isInteger(e.recipe.shape.detail)||e.recipe.shape.detail<22||e.recipe.shape.detail>32||!Array.isArray(e.recipe.palette)||e.recipe.palette.length<2||!e.recipe.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c))))return null;
  const aspect=Number(e.aspect),seed=Number(e.seed),k=Number(e.kind);
  return {...e,artist:e.artist||'Merrypranxter',medium:e.medium||({image:'Digital print',video:'Animated loop',shader:'Live shader'}[e.type]),
  aspect:Number.isFinite(aspect)?Math.min(3,Math.max(.4,aspect)):1.25,
