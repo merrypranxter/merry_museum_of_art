@@ -5,6 +5,7 @@
 <body><div id="hud"><header><h1>THE ASTRAL TRASH MUSEUM OF ART</h1><div id="room">Grand Atrium</div><div id="status">Initializing…</div><button id="vr">Enter VR</button><button id="home">Atrium</button><button id="center">Recenter</button><button id="seat">Seated: off</button><label> Pace <select id="pace"><option value="1.2">Slow</option><option value="2.0" selected>Normal</option><option value="3.0">Fast</option></select></label><label> Turn <select id="turn"><option value="15">15°</option><option value="30" selected>30°</option><option value="45">45°</option></select></label><button id="record">Record</button></header><footer>WASD / arrows · drag to look or touch interactive art · R resets artwork · click doors. VR: left stick move, right stick snap turn, trigger select / teleport (or walk into a doorway), grip reset art, Y atrium, B recenter, A seated mode.</footer></div><div id="cross">+</div><div id="touch"><div style="text-align:center"><button data-key="w">↑</button></div><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div>
 <script type="module">
 import * as T from 'three';
+import {WORLDS,getWorld,buildWorld} from './engines/worlds/holodeck.js';
 import {createKineticMotion} from './engines/shapeshift/kinetic-motion.js';
 import {createLivingSkin} from './engines/shapeshift/living-skin.js';
 import {makeSculpture} from './engines/shapeshift/museum-sculpture.js';
@@ -46,6 +47,7 @@ const ghostInk=new T.LineBasicMaterial({color:0x888888,transparent:true,opacity:
 const shaderPipeline=new ShaderPipeline(renderer),governor=createGovernor(2);
 const doorHitMat=new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,colorWrite:false});
 const shared=new Set([ink,dark,pale,white,edgeMat,guideMat,paperTex,graphite,ghostInk,doorHitMat,shaderPipeline.display]);
+let holodeck=null;
 let room,roomId='atrium',targets=[],exhibits=[],obstacles=[],doors=[],floor,active=null,bounds={x:10,z:12},yaw=0,pitch=0;
 const clock=new T.Clock(), ray=new T.Raycaster(), worldPos=new T.Vector3(), direction=new T.Vector3();
 const mediaLoader=new T.TextureLoader();let focused=null;const artVector=new T.Vector3();
@@ -254,7 +256,7 @@ function sculpture(def,x,z){
  placard(plaque,2.2,.38,x,.48,z+1.17,0);
 }
 function unload(){
- if(!room)return;shaderPipeline.release();scene.remove(room);const done=new Set();
+ if(!room)return;holodeck=null;shaderPipeline.release();scene.remove(room);const done=new Set();
  function dispose(x){if(!x||shared.has(x)||done.has(x))return;done.add(x);if(x.map)dispose(x.map);x.dispose?.()}
  for(const e of exhibits){e.closed=true;releaseVideo(e);e.engineInstance?.dispose();if(e.skin){e.skin.dispose();done.add(e.skin.material);}if(e.previewTarget){e.still.map=null;e.previewTarget.dispose();}dispose(e.still);dispose(e.tex)}
  room.traverse(o=>{dispose(o.geometry);if(Array.isArray(o.material))o.material.forEach(dispose);else dispose(o.material)});
@@ -349,7 +351,23 @@ function toggleSeat(){if(transition||pendingCenter)return;
  else camera.position.y=seated?1.25:1.65;
 }
 function blocker(mesh,x,z,rx,rz){mesh.userData={type:'blocked'};targets.push(mesh);obstacles.push({x,z,rx,rz})}
-function load(id){unload();roomId=id;room=new T.Group();scene.add(room);if(id==='atrium'){shell(28,28,9);draftArchitecture(28,28,9,true);for(let x of [-9,9])for(let z of [-8,0,8]){column(x,z,8.4);obstacles.push({x,z,rx:.65,rz:.65})}textPlane('THE ASTRAL TRASH MUSEUM OF ART',14,1.4,0,6,-13.7);for(let i=0;i<collections.length;i++){let [key,label]=collections[i];if(i<4)door(key,label,-13.7,-9+i*6,Math.PI/2);else if(i<8)door(key,label,13.7,-9+(i-4)*6,-Math.PI/2);else door(key,label,-9+(i-8)*6,-13.7,0)}for(let x of [-4,4]){blocker(solid(3,.42,.9,x,.42,7),x,7,1.5,.45);solid(2.6,.4,.65,x,.2,7,pale)}$('room').textContent='Grand Atrium';resetPose(10)}else{
+function load(id){unload();roomId=id;room=new T.Group();scene.add(room);
+ scene.background.setHex(0xf3f3f3);scene.fog.color.setHex(0xf3f3f3);scene.fog.near=32;scene.fog.far=70;
+ if(getWorld(id)){
+  holodeck=buildWorld(room,id);bounds=holodeck.layout.bounds;floor=holodeck.floor;floor.userData={type:'floor'};targets.push(floor);
+  scene.background.setHex(holodeck.background);scene.fog.color.setHex(holodeck.background);scene.fog.near=18;scene.fog.far=45;
+  const exit=holodeck.layout.exit;door('worlds','Return to Installations',exit.x,exit.z,exit.rotation);
+  $('room').textContent=holodeck.layout.world.title;resetPose(holodeck.layout.spawn.z);return;
+ }
+ if(id==='worlds'||id.startsWith('worlds@')){
+  shell(18,20,7);draftArchitecture(18,20,7);
+  textPlane('ENVIRONMENTAL INSTALLATIONS',12,1,0,5.7,-9.7);
+  textPlane('Enter a mathematical environment',8,.52,0,4.95,-9.7,0,true);
+  WORLDS.forEach((world,i)=>door(world.id,world.title,-6+i*6,-9.7,0));
+  door('atrium','Grand Atrium',0,9.7,Math.PI);
+  $('room').textContent='Environmental Installations';resetPose(6.5);return;
+ }
+ if(id==='atrium'){shell(28,28,9);draftArchitecture(28,28,9,true);for(let x of [-9,9])for(let z of [-8,0,8]){column(x,z,8.4);obstacles.push({x,z,rx:.65,rz:.65})}textPlane('THE ASTRAL TRASH MUSEUM OF ART',14,1.4,0,6,-13.7);for(let i=0;i<collections.length;i++){let [key,label]=collections[i];if(i<4)door(key,label,-13.7,-9+i*6,Math.PI/2);else if(i<8)door(key,label,13.7,-9+(i-4)*6,-Math.PI/2);else door(key,label,-9+(i-8)*6,-13.7,0)}for(let x of [-4,4]){blocker(solid(3,.42,.9,x,.42,7),x,7,1.5,.45);solid(2.6,.4,.65,x,.2,7,pale)}$('room').textContent='Grand Atrium';resetPose(10)}else{
  const [collection,pageStr]=id.split('@');const page=getPage(collection,Number(pageStr)||0);
  shell(16,23,6.5);draftArchitecture(16,23,6.5);
  // Engaged columns between display bays, tucked into the side walls.
@@ -511,7 +529,7 @@ function updateBeams(){
 load('atrium');
 renderer.setAnimationLoop((ms,frame)=>{
  const dt=Math.min(clock.getDelta(),.05);
- tickTravel(dt);applyCenter();move(dt);scene.updateMatrixWorld(true);updateBeams();updateHeldArt(frame);updateExhibits(ms,headCamera());
+ tickTravel(dt);applyCenter();move(dt);scene.updateMatrixWorld(true);updateBeams();updateHeldArt(frame);updateExhibits(ms,headCamera());holodeck?.update(dt,governor.level);
  renderMuseum();
  if(lastTime){const delta=ms-lastTime;if(delta>0&&delta<250){elapsed+=delta;frames++}else{elapsed=frames=0}}
  lastTime=ms;
@@ -519,7 +537,7 @@ renderer.setAnimationLoop((ms,frame)=>{
   fps=1000*frames/elapsed;
   const target=renderer.xr.isPresenting?(session?.frameRate||72):60;
   governor.sample(fps,target,elapsed*.001);
-  $('status').textContent=Math.round(fps)+' fps · '+LEVELS[governor.level].label+' · '+(focused?.type==='shader'?shaderPipeline.width+'×'+shaderPipeline.height:focused?.type==='sculpture'?'living sculpture':'no live shader');
+  $('status').textContent=Math.round(fps)+' fps · '+LEVELS[governor.level].label+' · '+(focused?.type==='shader'?shaderPipeline.width+'×'+shaderPipeline.height:focused?.type==='sculpture'?'living sculpture':holodeck?'immersive installation':'no live shader');
   frames=elapsed=0;
  }
 });
