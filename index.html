@@ -176,7 +176,7 @@ function artwork({x,y=2.4,z,rot=0,...def}){
  const tex=sourceData?.preview||(def.engine==='study-v1'?preview(def.kind,def.seed):missingPreview());
  const still=new T.MeshBasicMaterial({map:tex});
  const mesh=new T.Mesh(new T.PlaneGeometry(aw,ah),still);mesh.position.z=.101;group.add(mesh);
- const e={...def,mesh,still,tex,group,closed:false,engineInstance:null,bakePending:['optical-liar-v1','linoleumancy-v1'].includes(def.engine),previewTarget:null,sourceData,shaderFailed:sourceFailed,video:null,videoFailed:false,videoReady:false};exhibits.push(e);mesh.userData={type:'art',exhibit:e};targets.push(mesh);
+ const e={...def,mesh,still,tex,group,closed:false,engineInstance:null,bakePending:['optical-liar-v1','linoleumancy-v1','more-noise-candy-v1'].includes(def.engine),previewTarget:null,sourceData,shaderFailed:sourceFailed,video:null,videoFailed:false,videoReady:false};exhibits.push(e);mesh.userData={type:'art',exhibit:e};targets.push(mesh);
  if(def.type==='image')setPoster(e,def.src);else if(def.poster)setPoster(e,def.poster);
  if(e.interactive){const lamp=new T.Mesh(new T.SphereGeometry(.075,8,6),gray(0x21cf55));lamp.position.set(0,ah/2+border/2+.18,.12);group.add(lamp);e.lamp=lamp}
  group.updateMatrixWorld(true);const pos=new T.Vector3(0,-ah/2-border/2-.36,.12).applyMatrix4(group.matrixWorld);placard(e,Math.max(2.6,aw),.52,pos.x,pos.y,pos.z,rot);
