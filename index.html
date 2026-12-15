@@ -5,6 +5,7 @@
 <body><div id="hud"><header><h1>MERRY MUSEUM OF ART</h1><div id="room">Grand Atrium</div><div id="status">Initializing…</div><button id="vr">Enter VR</button><button id="home">Atrium</button><button id="center">Recenter</button><button id="seat">Seated: off</button><label> Pace <select id="pace"><option value="1.2">Slow</option><option value="2.0" selected>Normal</option><option value="3.0">Fast</option></select></label><label> Turn <select id="turn"><option value="15">15°</option><option value="30" selected>30°</option><option value="45">45°</option></select></label><button id="record">Record</button></header><footer>WASD / arrows · drag to look or touch interactive art · R resets artwork · click doors. VR: left stick move, right stick snap turn, trigger select / teleport (or walk into a doorway), grip reset art, Y atrium, B recenter, A seated mode.</footer></div><div id="cross">+</div><div id="touch"><div style="text-align:center"><button data-key="w">↑</button></div><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div>
 <script type="module">
 import * as T from 'three';
+import {createKineticMotion} from './engines/shapeshift/kinetic-motion.js';
 import {createLivingSkin} from './engines/shapeshift/living-skin.js';
 import {makeSculpture} from './engines/shapeshift/museum-sculpture.js';
 import {approachDoor,validDestination} from './navigation.js';
@@ -244,12 +245,12 @@ function sculpture(def,x,z){
  solid(2.3,.66,2.3,x,.51,z);
  solid(2.55,.13,2.55,x,.905,z);
  mesh.position.set(x,.97-g.boundingBox.min.y,z);room.add(mesh);
- const skin=createLivingSkin(def),still=mesh.material;
- const e={...def,mesh,group:mesh,skin,still,closed:false};exhibits.push(e);
+ const skin=createLivingSkin(def),still=mesh.material,motion=createKineticMotion(mesh,def);
+ const e={...def,mesh,group:mesh,skin,motion,still,closed:false};exhibits.push(e);
  mesh.userData={type:'art',exhibit:e};targets.push(mesh);
  if(e.interactive){const lamp=new T.Mesh(new T.SphereGeometry(.075,8,6),gray(0x21cf55));lamp.position.set(x+1.02,1.055,z+1.02);room.add(lamp);e.lamp=lamp;}
  // Bound the full footprint, including any form wider than its plinth.
- const plaque={...def,medium:def.medium+' · '+Math.round(triangles).toLocaleString()+' triangles'};
+ const plaque={...def,medium:def.medium+' · Kinetic form'};
  placard(plaque,2.2,.38,x,.48,z+1.17,0);
 }
 function unload(){
@@ -266,14 +267,14 @@ function ensureEngine(e){
 }
 function exhibitInput(e,type,uv){
  if(!e?.interactive||e.closed||e.shaderFailed)return false;
- if(e.type==='sculpture'){e.skin.input({type,point:uv});}
+ if(e.type==='sculpture'){e.skin.input({type,point:uv});e.motion.input({type,point:uv});}
  else{if(!ensureEngine(e))return false;e.engineInstance.input({type,uv});}
  if(type==='start'||type==='move'){active=e;e.lastInput=performance.now();shaderPipeline.invalidate()}
  return true;
 }
 function resetArtwork(e){
  if(!e?.interactive||e.closed)return;
- if(e.type==='sculpture'){e.skin.reset();return;}
+ if(e.type==='sculpture'){e.skin.reset();e.motion.reset();return;}
  if(!ensureEngine(e))return;e.engineInstance.reset();shaderPipeline.invalidate();
 }
 let lastBake=-Infinity;
@@ -301,12 +302,12 @@ function updateExhibits(ms,head){
  }
  if(!governor.level||transition)next=null;
  if(next!==focused){
-  if(focused){focused.mesh.material=focused.still;focused.skin?.pause();if(focused.type==='video')releaseVideo(focused)}
+  if(focused){focused.mesh.material=focused.still;focused.skin?.pause();focused.motion?.pause();if(focused.type==='video')releaseVideo(focused)}
   shaderPipeline.release();focused=next;
  }
  for(const e of exhibits){
   if(e!==focused){e.mesh.material=e.still;continue}
-  if(e.type==='sculpture'){e.skin.update(ms,governor.level);e.mesh.material=e.skin.material;}
+  if(e.type==='sculpture'){e.skin.update(ms,governor.level);e.motion.update(ms,governor.level);e.mesh.material=e.skin.material;}
   else if(e.type==='shader'){
    const ok=ensureEngine(e)&&shaderPipeline.render(e,ms,governor.level,nextDistance);
    e.mesh.material=ok?shaderPipeline.display:e.still;if(e.shaderFailed&&e.lamp)e.lamp.visible=false;
@@ -494,7 +495,7 @@ function renderMuseum(){
  try{
   renderer.debug.onShaderError=(gl,program,vs,fs)=>{
    if((gl.getShaderSource(fs)||'').includes('uniform vec3 uPalette[5],uTouch')){
-    e.shaderFailed=true;e.skin.pause();if(e.lamp)e.lamp.visible=false;
+    e.shaderFailed=true;e.skin.pause();e.motion.pause();if(e.lamp)e.lamp.visible=false;
     console.warn('Living sculpture shader failed; using static pigment',e.id);
    }
    if(previous)previous(gl,program,vs,fs);
