@@ -2,10 +2,11 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>The Astral Trash Museum of Art</title>
 <style>*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#f3f3f3;color:#222;font:14px system-ui}canvas{display:block;touch-action:none}#hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:16px}header,footer{align-self:flex-start;background:#fffffff0;border:1px solid #333;padding:12px;max-width:min(95vw,440px);pointer-events:auto}h1{font:600 16px Georgia;margin:0 0 5px;letter-spacing:.14em}button{font:inherit;background:white;border:1px solid #333;color:#222;padding:9px 12px;margin:4px 2px;cursor:pointer}#status{font-size:12px;color:#444}#touch{display:none;position:fixed;bottom:25px;right:12px;pointer-events:auto;touch-action:none}#touch button{width:44px;height:44px;margin:2px}#cross{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;color:#555;font-size:20px} @media(pointer:coarse){#touch{display:block}footer{max-width:55vw;font-size:11px}} </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}</script></head>
-<body><div id="hud"><header><h1>THE ASTRAL TRASH MUSEUM OF ART</h1><div id="room">Grand Atrium</div><div id="status">Initializing…</div><button id="vr">Enter VR</button><button id="home">Atrium</button><button id="center">Recenter</button><button id="seat">Seated: off</button><label> Pace <select id="pace"><option value="1.2">Slow</option><option value="2.0" selected>Normal</option><option value="3.0">Fast</option></select></label><label> Turn <select id="turn"><option value="15">15°</option><option value="30" selected>30°</option><option value="45">45°</option></select></label><button id="record">Record</button><button id="sound">Sound: on</button></header><footer>WASD / arrows · drag to look or touch interactive art · R resets artwork · click doors. VR: left stick move, right stick snap turn, trigger select / teleport (or walk into a doorway), grip reset art, Y atrium, B recenter, A seated mode, X sound on/off. Desktop: M toggles sound.</footer></div><div id="cross">+</div><div id="touch"><div style="text-align:center"><button data-key="w">↑</button></div><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div>
+<body><div id="hud"><header><h1>THE ASTRAL TRASH MUSEUM OF ART</h1><div id="room">Grand Atrium</div><div id="status">Initializing…</div><button id="vr">Enter VR</button><button id="home">Atrium</button><button id="center">Recenter</button><button id="seat">Seated: off</button><label> Pace <select id="pace"><option value="1.2">Slow</option><option value="2.0" selected>Normal</option><option value="3.0">Fast</option></select></label><label> Turn <select id="turn"><option value="15">15°</option><option value="30" selected>30°</option><option value="45">45°</option></select></label><button id="record">Record</button><button id="sound">Sound: on</button></header><footer>WASD / arrows · drag to look or touch interactive art · R resets artwork · click doors. VR: left stick move, right stick snap turn, trigger select / teleport (or walk into a doorway), grip reset art, Y atrium, B recenter, A seated mode, X sound on/off. In installations, select a named viewpoint to move there. Desktop: M toggles sound.</footer></div><div id="cross">+</div><div id="touch"><div style="text-align:center"><button data-key="w">↑</button></div><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button></div>
 <script type="module">
 import * as T from 'three';
 import {createWorldAudio} from './engines/worlds/soundscape.js';
+import {observationLayout,observationDestination} from './engines/worlds/contemplation.js';
 import {WORLDS,getWorld,buildWorld} from './engines/worlds/holodeck.js';
 import {createKineticMotion} from './engines/shapeshift/kinetic-motion.js';
 import {createLivingSkin} from './engines/shapeshift/living-skin.js';
@@ -354,12 +355,32 @@ function toggleSeat(){if(transition||pendingCenter)return;
  else camera.position.y=seated?1.25:1.65;
 }
 function blocker(mesh,x,z,rx,rz){mesh.userData={type:'blocked'};targets.push(mesh);obstacles.push({x,z,rx,rz})}
+function addObservationSpots(mode){
+ for(const p of observationLayout(mode)){
+  // The bench is a visual reference; the adjacent marked space is the
+  // destination. Never move a visitor into geometry or change head height.
+  const bench=solid(p.rx*2,.40,p.rz*2,p.bx,.28,p.bz,pale);
+  blocker(bench,p.bx,p.bz,p.rx,p.rz);
+  const bx=p.bx-Math.sin(p.rot)*.32,bz=p.bz-Math.cos(p.rot)*.32;
+  const back=solid(p.rx===.43?.15:2.4,.52,p.rz===.43?.15:2.4,bx,.73,bz,pale);
+  back.userData={type:'blocked'};targets.push(back);
+  const pad=new T.Mesh(new T.CircleGeometry(.73,48),gray(0x55516b));pad.rotation.x=-Math.PI/2;pad.position.set(p.x,.025,p.z);room.add(pad);
+  pad.userData={type:'observation',spot:p};targets.push(pad);
+  const ring=new T.Mesh(new T.RingGeometry(.64,.72,48),gray(0xc9c6db));ring.rotation.x=-Math.PI/2;ring.position.set(p.x,.031,p.z);room.add(ring);
+  const sx=p.bx+Math.sin(p.rot)*.46,sz=p.bz+Math.cos(p.rot)*.46;
+  const title=textPlane(p.title,2.35,.44,sx,1.24,sz,p.rot);
+  title.userData={type:'observation',spot:p};targets.push(title);
+  const hint=textPlane('SELECT FOR VIEWPOINT',2.05,.28,sx,1.60,sz,p.rot,true);
+  hint.userData={type:'observation',spot:p};targets.push(hint);
+ }
+}
 function load(id){worldAudio.setMode(null);unload();roomId=id;room=new T.Group();scene.add(room);
  scene.background.setHex(0xf3f3f3);scene.fog.color.setHex(0xf3f3f3);scene.fog.near=32;scene.fog.far=70;
  if(getWorld(id)){
   holodeck=buildWorld(room,id);worldAudio.setMode(holodeck.layout.world.mode);bounds=holodeck.layout.bounds;floor=holodeck.floor;floor.userData={type:'floor'};targets.push(floor);
   scene.background.setHex(holodeck.background);scene.fog.color.setHex(holodeck.background);scene.fog.near=23;scene.fog.far=76;
   const exit=holodeck.layout.exit;door('worlds','Return to Installations',exit.x,exit.z,exit.rotation);
+  addObservationSpots(holodeck.layout.world.mode);
   $('room').textContent=holodeck.layout.world.title;resetPose(holodeck.layout.spawn.z);return;
  }
  if(id==='worlds'||id.startsWith('worlds@')){
@@ -398,7 +419,7 @@ function load(id){worldAudio.setMode(null);unload();roomId=id;room=new T.Group()
 
 function hit(origin,dir){ray.set(origin,dir);ray.far=40;return ray.intersectObjects(targets,false)[0]}
 function interactionCoord(h){const e=h?.object.userData.exhibit;return e?.type==='sculpture'?e.mesh.worldToLocal(h.point.clone()).toArray():h?.uv;}
-function action(h){if(!h||transition||pendingCenter)return;let data=h.object.userData;if(data.type==='door'){travel(data.id);return}if(data.type==='floor'){let x=T.MathUtils.clamp(h.point.x,-bounds.x,bounds.x),z=T.MathUtils.clamp(h.point.z,-bounds.z,bounds.z);if(clearPoint(x,z))travel(null,{x,z});return}if(data.type==='art'){let e=data.exhibit;if(!e.interactive)return;exhibitInput(e,'start',interactionCoord(h));exhibitInput(e,'end',interactionCoord(h))}}
+function action(h){if(!h||transition||pendingCenter)return;let data=h.object.userData;if(data.type==='door'){travel(data.id);return}if(data.type==='observation'){const p=observationDestination(data.spot,clearPoint);if(holodeck&&p)travel(null,p);return}if(data.type==='floor'){let x=T.MathUtils.clamp(h.point.x,-bounds.x,bounds.x),z=T.MathUtils.clamp(h.point.z,-bounds.z,bounds.z);if(clearPoint(x,z))travel(null,{x,z});return}if(data.type==='art'){let e=data.exhibit;if(!e.interactive)return;exhibitInput(e,'start',interactionCoord(h));exhibitInput(e,'end',interactionCoord(h))}}
 let keys=new Set();addEventListener('keydown',e=>{keys.add(e.key.toLowerCase());if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault()});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
 document.querySelectorAll('[data-key]').forEach(b=>{b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)};b.onpointerup=b.onpointercancel=()=>keys.delete(b.dataset.key)});
 function pointerHit(e){
