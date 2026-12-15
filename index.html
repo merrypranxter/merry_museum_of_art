@@ -49,7 +49,7 @@ const mediaLoader=new T.TextureLoader();let focused=null;const artVector=new T.V
 function lineSegments(points,mat=guideMat){let g=new T.BufferGeometry().setFromPoints(points.map(p=>new T.Vector3(...p)));let l=new T.LineSegments(g,mat);room.add(l);return l}
 function solid(w,h,d,x,y,z,mat=white,outline=true){let g=new T.BoxGeometry(w,h,d),m=new T.Mesh(g,mat);m.position.set(x,y,z);room.add(m);if(outline)m.add(new T.LineSegments(new T.EdgesGeometry(g),edgeMat));return m}
 function textPlane(label,w,h,x,y,z,rot=0,small=false){let c=document.createElement('canvas');c.width=1024;c.height=256;let a=c.getContext('2d');a.fillStyle='#f6f6f6';a.fillRect(0,0,c.width,c.height);a.fillStyle='#222';a.textAlign='center';a.textBaseline='middle';a.font=(small?'42':'58')+'px Georgia';a.fillText(label,512,128,980);let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;let m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}));m.position.set(x,y,z);m.rotation.y=rot;room.add(m);return m}
-function column(x,z,height=7){solid(1.15,.28,1.15,x,.14,z);solid(.92,.24,.92,x,.4,z);let g=new T.CylinderGeometry(.34,.42,height-.9,12),m=new T.Mesh(g,white);m.position.set(x,height/2,z);room.add(m);m.userData={type:'blocked'};targets.push(m);m.add(new T.LineSegments(new T.EdgesGeometry(g,15),edgeMat));solid(.9,.3,.9,x,height-.35,z);solid(1.2,.26,1.2,x,height-.09,z);let pts=[];for(let i=0;i<12;i++){let a=i*Math.PI/6;pts.push([x+Math.cos(a)*.42,.55,z+Math.sin(a)*.42],[x+Math.cos(a)*.34,height-.5,z+Math.sin(a)*.34])}lineSegments(pts,graphite);let rings=[];for(let [y,r] of [[.29,.59],[.53,.46],[height-.49,.45],[height-.19,.59]])for(let i=0;i<24;i++){let a=i*Math.PI/12,b=(i+1)*Math.PI/12;rings.push([x+r*Math.cos(a),y,z+r*Math.sin(a)],[x+r*Math.cos(b),y,z+r*Math.sin(b)])}lineSegments(rings,guideMat)}
+function column(x,z,height=7){solid(1.15,.28,1.15,x,.14,z);solid(.92,.24,.92,x,.4,z);let g=new T.CylinderGeometry(.34,.42,height-.9,12),m=new T.Mesh(g,white);m.position.set(x,height/2,z);room.add(m);m.userData={type:'blocked'};targets.push(m);m.add(new T.LineSegments(new T.EdgesGeometry(g,15),edgeMat));solid(.9,.3,.9,x,height-.35,z);solid(1.2,.26,1.2,x,height-.09,z);let pts=[];for(let i=0;i<12;i++){let a=i*Math.PI/6;pts.push([x+Math.cos(a)*.42,.55,z+Math.sin(a)*.42],[x+Math.cos(a)*.34,height-.5,z+Math.sin(a)*.34])}lineSegments(pts,graphite);let rings=[];for(let [y,r] of [[.29,.59],[.53,.46],[height-.49,.45],[height-.19,.59]])for(let i=0;i<24;i++){let a=i*Math.PI/12,b=(i+1)*Math.PI/12;rings.push([x+r*Math.cos(a),y,z+r*Math.sin(a)],[x+r*Math.cos(b),y,z+r*Math.sin(b)])}lineSegments(rings,guideMat);ornamentColumn(x,z,height)}
 function door(id,title,x,z,rot){let group=new T.Group();group.position.set(x,0,z);group.rotation.y=rot;room.add(group);let slab=new T.Mesh(new T.BoxGeometry(2.65,3.65,.13),gray(0xd8d8d8));slab.position.y=1.825;group.add(slab);slab.add(new T.LineSegments(new T.EdgesGeometry(slab.geometry),edgeMat));slab.userData={type:'door',id};targets.push(slab);for(let s of [-1,1]){let b=new T.Mesh(new T.BoxGeometry(.17,4,.35),white);b.position.set(s*1.42,2,0);group.add(b);b.add(new T.LineSegments(new T.EdgesGeometry(b.geometry),edgeMat))}let top=new T.Mesh(new T.BoxGeometry(3.12,.25,.38),white);top.position.y=3.95;group.add(top);let sign=textPlane(title,3.3,.6,x,4.48,z,rot);sign.position.add(new T.Vector3(0,0,.23).applyAxisAngle(new T.Vector3(0,1,0),rot));sign.userData={type:'door',id};targets.push(sign);graphiteDoor(group);const hitbox=new T.Mesh(new T.BoxGeometry(3.35,4.75,.22),doorHitMat);hitbox.position.set(0,2.37,.21);hitbox.userData={type:'door',id};group.add(hitbox);targets.push(hitbox);doors.push({id,x,z,nx:Math.sin(rot),nz:Math.cos(rot)});textPlane('TRIGGER  /  WALK IN',2.2,.32,x+Math.sin(rot)*.16,2.05,z+Math.cos(rot)*.16,rot,true);}
 function shell(w,d,h){bounds={x:w/2-.65,z:d/2-.65};floor=solid(w,.18,d,0,-.1,0,white,false);floor.userData={type:'floor'};targets.push(floor);solid(w,h,.35,0,h/2,-d/2);solid(w,h,.35,0,h/2,d/2);solid(.35,h,d,-w/2,h/2,0);solid(.35,h,d,w/2,h/2,0);solid(w,.25,d,0,h+.12,0,white,false);let p=[];for(let x=-w/2;x<=w/2;x+=2)p.push([x,.003,-d/2],[x,.003,d/2]);for(let z=-d/2;z<=d/2;z+=2)p.push([-w/2,.003,z],[w/2,.003,z]);lineSegments(p);for(let y of [.17,.35,h-.45,h-.65]){lineSegments([[-w/2+.2,y,-d/2+.2],[w/2-.2,y,-d/2+.2],[w/2-.2,y,-d/2+.2],[w/2-.2,y,d/2-.2],[w/2-.2,y,d/2-.2],[-w/2+.2,y,d/2-.2],[-w/2+.2,y,d/2-.2],[-w/2+.2,y,-d/2+.2]],edgeMat)}}
 function ceiling(w,d,h){let p=[];for(let k=-d;k<d;k+=1.7){let a=Math.max(-w/2, -d/2-k),b=Math.min(w/2,d/2-k);if(a<b)p.push([a,h-.1,a+k],[b,h-.1,b+k]);a=Math.max(-w/2,k-d/2);b=Math.min(w/2,k+d/2);if(a<b)p.push([a,h-.12,k-a],[b,h-.12,k-b])}lineSegments(p,edgeMat)}
@@ -116,6 +116,51 @@ function draftArchitecture(w,d,h,grand=false){
  if(strong.length)lineSegments(strong,edgeMat);
  if(fine.length)lineSegments(fine,graphite);
  if(faint.length)lineSegments(faint,ghostInk);
+ ornamentBand(w,d,h,grand);
+}
+// Small, engraved optical motifs: no animated ornament, no color, no new lights.
+function ornamentCurve(out,fn,n=32){
+ let a=fn(0);for(let i=1;i<=n;i++){const b=fn(i/n);out.push(a,b);a=b}
+}
+function ornamentBand(w,d,h,grand){
+ const p=[],q=[];
+ for(let wall=0;wall<4;wall++){
+  const len=wall%2?d:w;
+  const pt=(u,y)=>wall===0?[u,y,-d/2+.245]:wall===1?[w/2-.245,y,u]:wall===2?[u,y,d/2-.245]:[-w/2+.245,y,u];
+  const count=Math.floor((len-1.5)/(grand?2.8:3.1)),step=(len-1.5)/count;
+  for(let j=0;j<count;j++){
+   const c=-len/2+.75+(j+.5)*step;
+   // Layered eye-shaped curves within the existing upper molding.
+   for(let k=0;k<3;k++)for(let sign of [-1,1])ornamentCurve(p,t=>pt(c+(t-.5)*(step-.28),h-.57+sign*(.035+k*.028)*Math.sin(Math.PI*t)**1.25*Math.cos(2*Math.PI*t)),28);
+   // Small inset roundel, alternating with plain panels.
+   if(j%2===0){
+    for(let k=0;k<2;k++)ornamentCurve(q,t=>pt(c+(.105-k*.043)*Math.cos(t*2*Math.PI),h-1.47+(.105-k*.043)*Math.sin(t*2*Math.PI)),20);
+    for(let side of [-1,1])for(let k=0;k<2;k++)ornamentCurve(q,t=>pt(c+side*(.15+t*.54),h-1.47+(k===0?1:-1)*.095*Math.sin(t*Math.PI)),18);
+   }
+  }
+ }
+ if(grand){
+  // Sparse interlacing waves on the suspended vault's existing rim.
+  const R=Math.min(w,d)*.43,base=h-1.55;
+  for(let k=0;k<3;k++)ornamentCurve(p,t=>{const a=t*2*Math.PI,r=R+.16;return[r*Math.cos(a),base-.07-k*.065+.036*Math.sin(a*24+k*.7),r*Math.sin(a)]},384);
+ }
+ lineSegments(p,graphite);lineSegments(q,ghostInk);
+}
+function ornamentColumn(x,z,height){
+ const p=[],q=[];
+ // Engraved scrolls on the four flat faces of the capital and plinth.
+ for(let face=0;face<4;face++){
+  const a=face*Math.PI/2,nx=Math.sin(a),nz=Math.cos(a),tx=nz,tz=-nx;
+  const pt=(u,y,r)=>[x+nx*r+tx*u,y,z+nz*r+tz*u];
+  for(const [y,r,width,amp] of [[height-.35,.456,.39,.085],[.14,.582,.49,.082]]){
+   for(let side of [-1,1])for(let k=0;k<2;k++)ornamentCurve(p,t=>{
+    const u=side*(.055+width*t),v=amp*(.75+.22*k)*Math.sin(2*Math.PI*t)*Math.sin(Math.PI*t);
+    return pt(u,y+v+k*.018,r);
+   },26);
+   for(let k=0;k<2;k++)ornamentCurve(q,t=>pt((.046-k*.02)*Math.cos(t*2*Math.PI),y+(.046-k*.02)*Math.sin(t*2*Math.PI),r),18);
+  }
+ }
+ lineSegments(p,graphite);lineSegments(q,ghostInk);
 }
 function graphiteDoor(group){
  const p=[],q=[];
@@ -131,6 +176,12 @@ function graphiteDoor(group){
   for(let y of [.43,1.8,2.01,3.18])add(q,[side*.12,y,.08],[side*1.03,y,.08]);
   for(let x of [.12,1.03])add(q,[side*x,.43,.08],[side*x,3.18,.08]);
  }
+ // A small mirrored fan on the lintel and paired curls in the jambs.
+ for(let side of [-1,1]){
+  for(let k=0;k<3;k++)ornamentCurve(p,t=>[side*(.12+1.16*t),3.95+(.065-k*.018)*Math.sin(Math.PI*t)*(1-2*t),.196],32);
+  for(let y of [.67,2.85])for(let k=0;k<2;k++)ornamentCurve(q,t=>[side*(1.42+(.045-k*.013)*Math.sin(t*2*Math.PI)),y+(t-.5)*.42,.18],24);
+ }
+ for(let k=0;k<2;k++)ornamentCurve(p,t=>[(.061-k*.025)*Math.cos(t*2*Math.PI),3.95+(.061-k*.025)*Math.sin(t*2*Math.PI),.196],24);
  for(let [pts,mat] of [[p,graphite],[q,guideMat]])group.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(pts.map(a=>new T.Vector3(...a))),mat));
  // Tiny monochrome door hardware.
  const knob=new T.Mesh(new T.SphereGeometry(.045,8,5),dark);knob.position.set(.16,1.52,.1);group.add(knob);
@@ -325,7 +376,7 @@ function controllerHit(c){c.getWorldPosition(worldPos);direction.set(0,0,-1).tra
 const controllers=[];
 for(let i=0;i<2;i++){
  const c=renderer.xr.getController(i);rig.add(c);
- const beam=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3(0,0,-28)]),new T.LineBasicMaterial({color:0x555555,transparent:true,opacity:.65}));c.add(beam);c.userData.beam=beam;
+ const beam=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3(0,0,-40)]),new T.LineBasicMaterial({color:0x555555,transparent:true,opacity:.65}));c.add(beam);c.userData.beam=beam;
  c.addEventListener('connected',e=>{c.userData.source=e.data});
  c.addEventListener('disconnected',()=>{const source=c.userData.source;if(source)endXRInput(source);c.userData.source=null;});
  c.addEventListener('squeezestart',()=>{const e=controllerHit(c)?.object.userData.exhibit;resetArtwork(e?.interactive?e:active)});
@@ -343,14 +394,14 @@ function xrHit(source,frame){
  const c=controllers.find(c=>c.userData.source===source);return c?controllerHit(c):null;
 }
 function beginXRInput(event){
- if(transition||pendingCenter)return;
+ if(transition||pendingCenter)return false;
  const h=xrHit(event.inputSource,event.frame),e=h?.object.userData.exhibit;
- if(e?.interactive&&exhibitInput(e,'start',h.uv))heldSources.set(event.inputSource,e);
- else if(h?.object.userData.type!=='art')action(h);
+ if(e?.interactive&&exhibitInput(e,'start',h.uv)){heldSources.set(event.inputSource,e);return true;}
+ if(h&&h.object.userData.type!=='art'&&h.object.userData.type!=='blocked'){action(h);return true;}return false;
 }
 function endXRInput(source){const e=heldSources.get(source);if(e)exhibitInput(e,'end');heldSources.delete(source)}
 function bindXRInput(s){
- s.addEventListener('selectstart',e=>{startedSources.add(e.inputSource);beginXRInput(e)});
+ s.addEventListener('selectstart',e=>{startedSources.delete(e.inputSource);if(beginXRInput(e))startedSources.add(e.inputSource)});
  s.addEventListener('select',e=>{if(startedSources.has(e.inputSource)){startedSources.delete(e.inputSource);return}beginXRInput(e);endXRInput(e.inputSource)});
  s.addEventListener('selectend',e=>endXRInput(e.inputSource));
  s.addEventListener('inputsourceschange',e=>{for(const source of e.removed){endXRInput(source);startedSources.delete(source)}});
@@ -404,7 +455,7 @@ function move(dt){
 }
 function updateBeams(){
  if(!renderer.xr.isPresenting)return;
- for(const c of controllers){if(!c.visible)continue;c.getWorldPosition(worldPos);direction.set(0,0,-1).transformDirection(c.matrixWorld);const h=hit(worldPos,direction);const beam=c.userData.beam;beam.scale.z=(h?Math.min(28,h.distance):28)/28;beam.material.color.setHex(h&&h.object.userData.type!=='blocked'&&!(h.object.userData.type==='art'&&!h.object.userData.exhibit.interactive)?0x333333:0x999999);}
+ for(const c of controllers){if(!c.visible)continue;c.getWorldPosition(worldPos);direction.set(0,0,-1).transformDirection(c.matrixWorld);const h=hit(worldPos,direction);const beam=c.userData.beam;beam.scale.z=(h?Math.min(40,h.distance):40)/40;beam.material.color.setHex(h&&h.object.userData.type!=='blocked'&&!(h.object.userData.type==='art'&&!h.object.userData.exhibit.interactive)?0x333333:0x999999);}
 }
 load('atrium');
 renderer.setAnimationLoop((ms,frame)=>{
