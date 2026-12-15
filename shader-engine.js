@@ -5,7 +5,7 @@ import {oracleAdapter} from './engines/phosphor-oracle/museum-adapter.js';
 import {candyAdapter} from './engines/more-noise-candy/museum-adapter.js';
 import {linoleumAdapter} from './engines/linoleumancy/museum-adapter.js';
 import {opticalAdapter} from './engines/optical-liar/museum-adapter.js';
-import {moireAdapter} from './engines/itsamoire/museum-adapter.js';
+import {moireAdapter,moireSize} from './engines/itsamoire/museum-adapter.js';
 import {LEVELS,artworkSize,distanceBand} from './quality.js';
 
 const vertex='varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
@@ -87,8 +87,8 @@ export class ShaderPipeline{
   this.band=distanceBand(distance,this.owner===exhibit?this.band:null);
   // Feedback simulations keep their established resolution and state.
   const feedback=exhibit.engine==='shaderslop-feedback-v1';
-  const maxEdge=feedback?256:exhibit.engine==='itsamoire-v1'?512:exhibit.staticOnly?2048:exhibit.maxQuality===1?384:exhibit.maxQuality===2?768:Infinity;
-  const [w,h]=artworkSize(level,exhibit.aspect,distance,{band:this.band,staticOnly:exhibit.staticOnly,maxEdge});
+  const maxEdge=feedback?256:exhibit.staticOnly?2048:exhibit.maxQuality===1?384:exhibit.maxQuality===2?768:Infinity;
+  const [w,h]=exhibit.engine==='itsamoire-v1'?moireSize(level,this.band):artworkSize(level,exhibit.aspect,distance,{band:this.band,staticOnly:exhibit.staticOnly,maxEdge});
   const changed=this.owner!==exhibit||w!==this.width||h!==this.height;
   if(exhibit.staticOnly&&!changed&&!this.dirty)return true;
   // Input never bypasses the frame-rate cap; the latest state is rendered on the next scheduled update.

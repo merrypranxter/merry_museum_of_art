@@ -327,7 +327,7 @@ function updateExhibits(ms,head){
  }
  if(!governor.level||transition)next=null;
  if(next!==focused){
-  if(focused){focused.mesh.material=focused.still;focused.skin?.pause();focused.motion?.pause();if(focused.type==='video')releaseVideo(focused);if(focused.engine==='more-noise-candy-v1')focused.engineInstance?.resize(256,256)}
+  if(focused){focused.mesh.material=focused.still;focused.skin?.pause();focused.motion?.pause();if(focused.type==='video')releaseVideo(focused);if(focused.engine==='more-noise-candy-v1'||focused.engine==='itsamoire-v1')focused.engineInstance?.resize(256,256)}
   shaderPipeline.release();focused=next;
  }
  for(const e of exhibits){
