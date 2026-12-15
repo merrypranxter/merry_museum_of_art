@@ -1,6 +1,6 @@
-# Merry Museum of Art
+# The Astral Trash Museum of Art
 
-An independent browser-based WebXR museum for Merrypranxter's computational art and future scenic worlds. Built for Quest 2 first, with a desktop and touch preview. No dependency on Sporelight or Stratamancy.
+An independent browser-based WebXR museum for computational art by Astral Trash (Merry) and future scenic worlds. Built for Quest 2 first, with a desktop and touch preview. No dependency on Sporelight or Stratamancy.
 
 ## Run
 Serve this repository over HTTPS (for example GitHub Pages from main / root, or a static Netlify deploy with publish directory "."). No build step. Three.js is pinned to 0.160.1 and loaded from jsDelivr. The CDN must be reachable. Open in Quest Browser and select Enter VR.
@@ -32,7 +32,7 @@ Architecture is a walkable graphite architectural drawing: equal-RGB grayscale, 
 7. Manual XR visit recording and favorite artwork states.
 
 ## Add artwork
-Edit `catalog.js` and add one exhibit record per piece. Store local image/MP4 files and optional posters under `art/`. See the catalog comments for the required fields. MP4 with H.264 is a practical first format to test on Quest; external media requires compatible CORS headers. Set `aspect` to the artwork's native width/height ratio. Use `gallery`, `float`, or `ink` frames. Media is always passive; only supported live shader engines may show the green marker. Add a poster for a loop so it looks good before activation. Remaining placeholder studies are explicitly labeled demonstrations; the ITSAMOIRE collection contains source-derived museum-selected variations attributed to Merrypranxter. The `experimental` collection's second gallery contains the image demo.
+Edit `catalog.js` and add one exhibit record per piece. Store local image/MP4 files and optional posters under `art/`. See the catalog comments for the required fields. MP4 with H.264 is a practical first format to test on Quest; external media requires compatible CORS headers. Set `aspect` to the artwork's native width/height ratio. Use `gallery`, `float`, or `ink` frames. Media is always passive; only supported live shader engines may show the green marker. Add a poster for a loop so it looks good before activation. Remaining placeholder studies are explicitly labeled demonstrations; the ITSAMOIRE collection contains source-derived museum-selected variations attributed to Astral Trash (Merry). The `experimental` collection's second gallery contains the image demo.
 
 ## Shader adapters
 Register each audited engine in `shader-engine.js` and allow its ID in `catalog.js`. The adapter owns create/update/input/reset/dispose, with normalized UV input events (`start`, `move`, `end`). Materials should emit linear RGB into the shared render texture. Only the focused shader is rendered; inactive exhibits show their previews. The shared target belongs to the renderer, not the room, and must not be disposed when leaving a gallery. Continuous input respects the same update cap. Future engines that need feedback buffers or per-eye immersive rendering require a different adapter path. The 17 quality/pipeline checks cover pure logic and mocked rendering; five ITSAMOIRE exhibit checks additionally cover original-index and preview correspondence, animation phase, and mocked disposal. Neither set verifies actual shader compilation or real headset performance.
