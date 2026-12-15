@@ -57,13 +57,13 @@ export function buildWorld(group,id){
    for(let j=0;j<8;j++){
     const a=(j+k/4)*TAU/8,rx=10.65*Math.cos(a),rz=10.65*Math.sin(a);
     for(let m=0;m<5;m++)curve(pts,t=>{const q=t*TAU*2+m*TAU/5,r=.22+1.05*Math.sin(Math.PI*t)**2;
-     return [rx+r*Math.cos(q),3.25+8*t,rz+r*Math.sin(q)]},70);
+     return [rx+r*Math.cos(q),3.25+8*t,rz+r*Math.sin(q)]},55);
    }
    lines(group,pts,p[k],.84);
    const layer=new T.Group();layer.position.y=8.5+k*.45;group.add(layer);
    const stars=[];for(let j=0;j<12;j++){
     const a=j*TAU/12+k*.12;curve(stars,t=>{const b=t*TAU;const r=5.5+2.25*Math.cos(5*b);
-     return [r*Math.cos(b+a),.75*Math.sin(5*b),r*Math.sin(b+a)]},120);
+     return [r*Math.cos(b+a),.75*Math.sin(5*b),r*Math.sin(b+a)]},100);
    }
    lines(layer,stars,p[k],.62);animated.push({object:layer,axis:'y',rate:(k%2?-1:1)*.018,base:0});
   }
