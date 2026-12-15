@@ -53,7 +53,8 @@ export class ShaderPipeline{
   if(!level||!exhibit.engineInstance||exhibit.shaderFailed)return false;
   const [w,h]=artworkSize(level,exhibit.aspect,distance);
   const changed=this.owner!==exhibit||w!==this.width||h!==this.height;
-  if(!changed&&!this.dirty&&ms-this.last<1000/LEVELS[level].fps-1)return true;
+  // Input never bypasses the frame-rate cap; the latest state is rendered on the next scheduled update.
+  if(!changed&&ms-this.last<1000/LEVELS[level].fps-1)return true;
   const r=this.renderer,oldTarget=r.getRenderTarget(),oldXR=r.xr.enabled,oldAuto=r.autoClear;
   const oldFace=r.getActiveCubeFace(),oldMip=r.getActiveMipmapLevel();
   const oldDebug=r.debug.onShaderError;let compileError=false;
