@@ -255,7 +255,7 @@ function sculpture(def,x,z){
 function unload(){
  if(!room)return;shaderPipeline.release();scene.remove(room);const done=new Set();
  function dispose(x){if(!x||shared.has(x)||done.has(x))return;done.add(x);if(x.map)dispose(x.map);x.dispose?.()}
- for(const e of exhibits){e.closed=true;releaseVideo(e);e.engineInstance?.dispose();e.skin?.dispose();if(e.previewTarget){e.still.map=null;e.previewTarget.dispose();}dispose(e.still);dispose(e.tex)}
+ for(const e of exhibits){e.closed=true;releaseVideo(e);e.engineInstance?.dispose();if(e.skin){e.skin.dispose();done.add(e.skin.material);}if(e.previewTarget){e.still.map=null;e.previewTarget.dispose();}dispose(e.still);dispose(e.tex)}
  room.traverse(o=>{dispose(o.geometry);if(Array.isArray(o.material))o.material.forEach(dispose);else dispose(o.material)});
  targets=[];exhibits=[];obstacles=[];doors=[];active=null;focused=null;renderer.renderLists.dispose()
 }
@@ -265,7 +265,7 @@ function ensureEngine(e){
  return true;
 }
 function exhibitInput(e,type,uv){
- if(!e?.interactive||e.closed)return false;
+ if(!e?.interactive||e.closed||e.shaderFailed)return false;
  if(e.type==='sculpture'){e.skin.input({type,point:uv});}
  else{if(!ensureEngine(e))return false;e.engineInstance.input({type,uv});}
  if(type==='start'||type==='move'){active=e;e.lastInput=performance.now();shaderPipeline.invalidate()}
@@ -487,6 +487,22 @@ function move(dt){
  if(clearPoint(nx,nz+dz)||(!clearPoint(nx,nz)&&Math.abs(nx)<=bounds.x&&Math.abs(nz+dz)<=bounds.z))nz+=dz;
  rig.position.x+=nx-centerPosition.x;rig.position.z+=nz-centerPosition.z;rig.updateMatrixWorld(true);
 }
+function renderMuseum(){
+ const e=focused?.type==='sculpture'?focused:null;
+ if(!e){renderer.render(scene,camera);return}
+ const previous=renderer.debug.onShaderError;
+ try{
+  renderer.debug.onShaderError=(gl,program,vs,fs)=>{
+   if((gl.getShaderSource(fs)||'').includes('uniform vec3 uPalette[5],uTouch')){
+    e.shaderFailed=true;e.skin.pause();if(e.lamp)e.lamp.visible=false;
+    console.warn('Living sculpture shader failed; using static pigment',e.id);
+   }
+   if(previous)previous(gl,program,vs,fs);
+   else console.error('Museum shader compilation failed',gl.getProgramInfoLog(program));
+  };
+  renderer.render(scene,camera);
+ }finally{renderer.debug.onShaderError=previous;if(e.shaderFailed)e.mesh.material=e.still;}
+}
 function updateBeams(){
  if(!renderer.xr.isPresenting)return;
  for(const c of controllers){if(!c.visible)continue;c.getWorldPosition(worldPos);direction.set(0,0,-1).transformDirection(c.matrixWorld);const h=hit(worldPos,direction);const beam=c.userData.beam;beam.scale.z=(h?Math.min(40,h.distance):40)/40;beam.material.color.setHex(h&&h.object.userData.type!=='blocked'&&!(h.object.userData.type==='art'&&!h.object.userData.exhibit.interactive)?0x333333:0x999999);}
@@ -495,7 +511,7 @@ load('atrium');
 renderer.setAnimationLoop((ms,frame)=>{
  const dt=Math.min(clock.getDelta(),.05);
  tickTravel(dt);applyCenter();move(dt);scene.updateMatrixWorld(true);updateBeams();updateHeldArt(frame);updateExhibits(ms,headCamera());
- renderer.render(scene,camera);
+ renderMuseum();
  if(lastTime){const delta=ms-lastTime;if(delta>0&&delta<250){elapsed+=delta;frames++}else{elapsed=frames=0}}
  lastTime=ms;
  if(elapsed>1500){
