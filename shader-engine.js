@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {linoleumAdapter} from './engines/linoleumancy/museum-adapter.js';
 import {opticalAdapter} from './engines/optical-liar/museum-adapter.js';
 import {moireAdapter} from './engines/itsamoire/museum-adapter.js';
 import {LEVELS,artworkSize} from './quality.js';
@@ -16,6 +17,7 @@ vec3 c=.5+.5*cos(6.28318*(vec3(.05,.37,.69)+f*.19+uSeed*.11+t*.04));c*=.65+.35*s
 const adapters={
  'itsamoire-v1':moireAdapter,
  'optical-liar-v1':opticalAdapter,
+ 'linoleumancy-v1':linoleumAdapter,
  'study-v1':{
   create(def){
    const uniforms={uTime:{value:0},uKind:{value:def.kind},uSeed:{value:def.seed},uTouch:{value:new T.Vector2()}};
