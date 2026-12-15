@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {opticalAdapter} from './engines/optical-liar/museum-adapter.js';
 import {moireAdapter} from './engines/itsamoire/museum-adapter.js';
 import {LEVELS,artworkSize} from './quality.js';
 
@@ -14,6 +15,7 @@ else{f=sin(9.*p.x+3.*sin(p.y*8.+t))+sin(10.*p.y+3.*cos(p.x*7.-t))+cos(12.*r-t);}
 vec3 c=.5+.5*cos(6.28318*(vec3(.05,.37,.69)+f*.19+uSeed*.11+t*.04));c*=.65+.35*sin(f*3.+t);gl_FragColor=vec4(linearRGB(c),1.);}`;
 const adapters={
  'itsamoire-v1':moireAdapter,
+ 'optical-liar-v1':opticalAdapter,
  'study-v1':{
   create(def){
    const uniforms={uTime:{value:0},uKind:{value:def.kind},uSeed:{value:def.seed},uTouch:{value:new T.Vector2()}};
@@ -33,7 +35,7 @@ const adapters={
 export function createArtworkEngine(def){
  const adapter=adapters[def.engine];if(!adapter)throw Error('Unsupported shader engine '+def.engine);
  const state=adapter.create(def);
- return {material:state.material,update:t=>adapter.update(state,t),
+ return {material:state.material,update:t=>adapter.update(state,t),resize:(w,h)=>adapter.resize?.(state,w,h),
   input:event=>adapter.input?.(state,event),reset:()=>adapter.reset?.(state,def),dispose:()=>adapter.dispose(state)};
 }
 // Exactly one offscreen target and one display material. The renderer's XR
@@ -48,6 +50,24 @@ export class ShaderPipeline{
   this.blank=new T.MeshBasicMaterial({color:0x000000});
   this.quad=new T.Mesh(new T.PlaneGeometry(2,2),this.blank);this.quad.frustumCulled=false;this.scene.add(this.quad);
   this.owner=null;this.last=-Infinity;this.dirty=true;this.width=256;this.height=256;
+ }
+ // Bake an immutable preview into its own small target, using a fresh engine
+ // so visitors' current edits and the shared live target remain untouched.
+ bake(exhibit){
+  const [w,h]=artworkSize(1,exhibit.aspect,1);
+  const target=new T.WebGLRenderTarget(w,h,{depthBuffer:false,stencilBuffer:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter,type:T.UnsignedByteType});
+  target.texture.colorSpace=T.LinearSRGBColorSpace;
+  const r=this.renderer,oldTarget=r.getRenderTarget(),oldXR=r.xr.enabled,oldAuto=r.autoClear;
+  const oldFace=r.getActiveCubeFace(),oldMip=r.getActiveMipmapLevel(),oldDebug=r.debug.onShaderError,oldMaterial=this.quad.material;
+  let engine=null,compileError=false;
+  try{
+   engine=createArtworkEngine(exhibit);engine.resize(w,h);engine.update(0);
+   r.xr.enabled=false;r.autoClear=true;r.debug.onShaderError=(...args)=>{compileError=true;if(oldDebug)oldDebug(...args);};
+   this.quad.material=engine.material;r.setRenderTarget(target);r.render(this.scene,this.camera);
+   if(compileError)throw Error('Preview shader compilation failed');
+   return target;
+  }catch(error){target.dispose();console.warn('Preview bake failed',exhibit.id,error);return null}
+  finally{this.quad.material=oldMaterial;engine?.dispose();r.debug.onShaderError=oldDebug;r.setRenderTarget(oldTarget,oldFace,oldMip);r.autoClear=oldAuto;r.xr.enabled=oldXR;}
  }
  invalidate(){this.dirty=true}
  release(){this.owner=null;this.quad.material=this.blank;this.dirty=true;this.last=-Infinity}
@@ -64,7 +84,7 @@ export class ShaderPipeline{
    r.xr.enabled=false;r.autoClear=true;
    r.debug.onShaderError=(...args)=>{compileError=true;if(oldDebug)oldDebug(...args);else console.error('Museum artwork shader failed',exhibit.id)};
    if(w!==this.width||h!==this.height){this.target.setSize(w,h);this.width=w;this.height=h}
-   this.quad.material=exhibit.engineInstance.material;exhibit.engineInstance.update(ms*.001);
+   this.quad.material=exhibit.engineInstance.material;exhibit.engineInstance.resize?.(w,h);exhibit.engineInstance.update(ms*.001);
    r.setRenderTarget(this.target);r.render(this.scene,this.camera);
    if(compileError)throw Error('Shader compilation failed');
    this.owner=exhibit;this.last=ms;this.dirty=false;return true;
