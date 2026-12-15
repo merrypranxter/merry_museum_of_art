@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {feedbackAdapter} from './engines/shaderslop/feedback-adapter.js';
 import {archiveAdapter} from './engines/shaderslop/museum-adapter.js';
 import {oracleAdapter} from './engines/phosphor-oracle/museum-adapter.js';
 import {candyAdapter} from './engines/more-noise-candy/museum-adapter.js';
@@ -19,6 +20,7 @@ else{f=sin(9.*p.x+3.*sin(p.y*8.+t))+sin(10.*p.y+3.*cos(p.x*7.-t))+cos(12.*r-t);}
 vec3 c=.5+.5*cos(6.28318*(vec3(.05,.37,.69)+f*.19+uSeed*.11+t*.04));c*=.65+.35*sin(f*3.+t);gl_FragColor=vec4(linearRGB(c),1.);}`;
 const adapters={
  'shaderslop-v1':archiveAdapter,
+ 'shaderslop-feedback-v1':feedbackAdapter,
  'itsamoire-v1':moireAdapter,
  'optical-liar-v1':opticalAdapter,
  'linoleumancy-v1':linoleumAdapter,
